@@ -1,5 +1,6 @@
 ###################################################################################
 # Antony Schutz 2015, ANR - POLCA - 2016
+# updated Antony Schutz 2026
 ###################################################################################
 # OIFITS RELATED - Read files, create quantities of interest
 ###################################################################################
@@ -24,8 +25,9 @@ function readoifits(OIDATA::PAINTER_Input,indfile=[],indwvl=[])
     CDir      = readdir(Folder)
 
 # check files fits and oifits
-    fits      = filter(r"\.fits$", CDir)
-    oifits    = filter(r"\.oifits$", CDir)
+    fits      = filter(x -> occursin(r"\.fits$", x), CDir)
+    oifits    = filter(x -> occursin(r"\.oifits$", x), CDir)
+
     CDir      = vcat(fits,oifits)
     NbFiles   = length(CDir)
 
@@ -48,83 +50,85 @@ function readoifits(OIDATA::PAINTER_Input,indfile=[],indwvl=[])
     for n in indfile
         name = string(Folder, "/", CDir[n])
         println(name)
-        master = OIFITS.load(name)
+        master = OIFITS.OIDataSet(name)
 # # # OI wavelength
         nw = 0
-        for db in OIFITS.select(master, "OI_WAVELENGTH")
-            nw = length(OIFITS.get_eff_wave(db))
+        for db in master.instr
+            nw = length(db.eff_wave)
         end
 # Variables initialization
         if n == minimum(indfile)
             if isempty(OIDATA.indwvl)
-                OIDATA.indwvl = 1:nw
+                OIDATA.indwvl = collect(1:nw)
             end
 # Initialisation of "empty" array
-            OIDATA.Closure_index = Array(Int, 0, 3)
-            OIDATA.U = Array(Float64, 0, nw)
-            OIDATA.V = Array(Float64, 0, nw)
-            OIDATA.P = Array(Float64, 0, nw)
-            OIDATA.W = Array(Float64, 0, nw)
-            OIDATA.T3 = Array(Float64, 0, nw)
-            OIDATA.T3err = Array(Float64, 0, nw)
-            OIDATA.DP = Array(Float64, 0, nw)
-            OIDATA.DPerr = Array(Float64, 0, nw)
-            OIDATA.wvl = Array(Float64, 0, nw)
+            OIDATA.Closure_index = Matrix{Int}(undef, 0, 3)
+            OIDATA.U = Matrix{Float64}(undef, 0, nw)
+            OIDATA.V = Matrix{Float64}(undef, 0, nw)
+            OIDATA.P = Matrix{Float64}(undef, 0, nw)
+            OIDATA.W = Matrix{Float64}(undef, 0, nw)
+            OIDATA.T3 = Matrix{Float64}(undef, 0, nw)
+            OIDATA.T3err = Matrix{Float64}(undef, 0, nw)
+            OIDATA.DP = Matrix{Float64}(undef, 0, nw)
+            OIDATA.DPerr = Matrix{Float64}(undef, 0, nw)
+            OIDATA.wvl = Matrix{Float64}(undef, 0, nw)
         end
 
+
 # # # OI wavelength
-        for db in OIFITS.select(master, "OI_WAVELENGTH")
-            OIDATA.wvl = vcat(OIDATA.wvl,OIFITS.get_eff_wave(db)')
+        for db in master.instr
+            OIDATA.wvl = vcat(OIDATA.wvl, db.eff_wave')
         end
 # # # OI VIS
         if OIDATA.isDP == 1
-            if isempty(OIFITS.select(master, "OI_VIS"))
+            if isempty(master.vis)
                 println("OI_VIS field is missing, PAINTER needs differential visibilities")
                 println(" --- will try to work only with closure phases ")
                 OIDATA.isDP = 0
             else
 
-                for dbvis1 in OIFITS.select(master, "OI_VIS")
-                    OIDATA.DP = vcat(OIDATA.DP, OIFITS.get_visphi(dbvis1)')
-                    OIDATA.DPerr = vcat(OIDATA.DPerr, OIFITS.get_visphierr(dbvis1)')
+                for dbvis1 in master.vis
+                    OIDATA.DP = vcat(OIDATA.DP, dbvis1.visphi')
+                    OIDATA.DPerr = vcat(OIDATA.DPerr, dbvis1.visphierr')
                 end
             end
         end
 
 # # OI VIS 2
-        if isempty(OIFITS.select(master, "OI_VIS2"))
+        if isempty(master.vis2)
             error("OI_VIS2 field is missing, PAINTER needs squared visibilities")
 
         else
-            U_v21 = Array(Float64, 0)
+            U_v21 = Float64[]
 
-            for dbvis2 in OIFITS.select(master,  "OI_VIS2")
-                U,V  = spatialfrequencies(OIFITS.get_ucoord(dbvis2), OIFITS.get_vcoord(dbvis2), OIFITS.get_eff_wave(dbvis2))
-                U_v21 = vcat(U_v21, OIFITS.get_ucoord(dbvis2)) # for closure index
+            for dbvis2 in master.vis2
+                U,V  = spatialfrequencies(dbvis2.ucoord, dbvis2.vcoord, master.instr[1].eff_wave)
+                U_v21 = vcat(U_v21, dbvis2.ucoord) # for closure index
                 OIDATA.U = vcat(OIDATA.U, U)
                 OIDATA.V = vcat(OIDATA.V, V)
-                OIDATA.P = vcat(OIDATA.P, OIFITS.get_vis2data(dbvis2)')
-                OIDATA.W = vcat(OIDATA.W, OIFITS.get_vis2err(dbvis2)')
+                OIDATA.P = vcat(OIDATA.P, dbvis2.vis2data')
+                OIDATA.W = vcat(OIDATA.W, dbvis2.vis2err')
             end
         end
 
 # # OI T3
-        if isempty(OIFITS.select(master, "OI_T3"))
+        if isempty(master.t3)
             error("OI_T3 field is missing, PAINTER needs closure phases")
 
         else
-            U_t31 = Array(Float64, 0)
-            U_t32 = Array(Float64, 0)
-            for dbvis3 in OIFITS.select(master, "OI_T3")
-                OIDATA.T3 = vcat(OIDATA.T3, OIFITS.get_t3phi(dbvis3)')
-                OIDATA.T3err = vcat(OIDATA.T3err, OIFITS.get_t3phierr(dbvis3)')
+            U_t31 = Float64[]
+            U_t32 = Float64[]
+            for dbvis3 in master.t3
+                OIDATA.T3 = vcat(OIDATA.T3, dbvis3.t3phi')
+                OIDATA.T3err = vcat(OIDATA.T3err, dbvis3.t3phierr')
 # Closure index
-                U_t31 = OIFITS.get_u1coord(dbvis3)
-                U_t32 = OIFITS.get_u2coord(dbvis3)
+                U_t31 = dbvis3.u1coord
+                U_t32 = dbvis3.u2coord
                 (OIDATA.Closure_index, LT3, LFil) = findclosureindex(U_v21, U_t31, U_t32, OIDATA.Closure_index, LT3, LFil)
             end
         end
     end
+
 
 ## FINAL OUTPUT - Wavelength reduction
     unitconvert = pi / 180
@@ -141,7 +145,8 @@ function readoifits(OIDATA::PAINTER_Input,indfile=[],indwvl=[])
         OIDATA.DP = OIDATA.DP[:, OIDATA.indwvl] * unitconvert
         OIDATA.DPerr = OIDATA.DPerr[:, OIDATA.indwvl] * unitconvert
     end
-    OIDATA.wvl = vec(mean(OIDATA.wvl[:, OIDATA.indwvl], 1))
+    OIDATA.wvl = vec(mean(OIDATA.wvl[:, OIDATA.indwvl], dims=1))
+
 # # compute Differential Phases as needed for PAINTER and adjust angle unit
     OIDATA.nb = size(OIDATA.U, 1)
     OIDATA.nw = size(OIDATA.U, 2)
@@ -159,9 +164,9 @@ function independentT3data(OIDATA::PAINTER_Input)
   orderedCluster = makeclusterordered(Cluster,baseNb)
   rowt3 = t3row(Closure_index,Cluster)
   Nt3indep = length(baseNb)
-  Xi = Dict{}()
-  K = Dict{}()
-  H = Dict{}()
+  Xi = Dict()
+  K = Dict()
+  H = Dict()
   for n in 1:Nt3indep
       T3 = OIDATA.T3[rowt3[n],:]
       T3err = OIDATA.T3err[rowt3[n],:]
@@ -170,7 +175,7 @@ function independentT3data(OIDATA::PAINTER_Input)
           DP = OIDATA.DP[baseNb[n],:]
           DPerr = OIDATA.DPerr[baseNb[n],:]
           Xi[n] = vcat(vec(T3),HDP*vec(DP)  )
-          K[n] = vcat(vec(T3err),abs(HDP)*vec(DPerr)  )
+          K[n] = vcat(vec(T3err), abs.(HDP)*vec(DPerr))
       else
           Xi[n] = vec(T3)
           K[n] = vec(T3err)
@@ -193,8 +198,8 @@ function spatialfrequencies(U_Coord::Vector,V_Coord::Vector,wvl::Vector)
 # U_Coord:  U coordinate of V2 (bases not spatial frequencies) vector (U not divided by wavelength)
 # V_Coord:  V coordinate of V2 (bases not spatial frequencies) vector (U not divided by wavelength)
 # wvl    :  vector of effective used wavelength
-    U_3D = repmat(U_Coord, 1, length(wvl)) ./ repmat(wvl', length(U_Coord), 1)
-    V_3D = repmat(V_Coord, 1, length(wvl)) ./ repmat(wvl', length(V_Coord), 1)
+    U_3D = repeat(U_Coord, 1, length(wvl)) ./ repeat(wvl', length(U_Coord), 1)
+    V_3D = repeat(V_Coord, 1, length(wvl)) ./ repeat(wvl', length(V_Coord), 1)
     return U_3D,V_3D
 end
 # ---------------------------------------------------------------------------------
@@ -210,14 +215,14 @@ function findclosureindex(V2_U_Coord::Vector,T3_U1_Coord::Vector,T3_U2_Coord::Ve
 # U3 is given by default
 # LT3 and LFil are used to increment correctly information from several files
 # Closure_index: index in tabs of associated visibilities
-    utmp = round(1000 * V2_U_Coord )
-    U1 = round(1000 * T3_U1_Coord)
-    U2 = round(1000 * T3_U2_Coord)
-    U3 = round(1000 * (T3_U1_Coord + T3_U2_Coord))
+    utmp = round.(1000 .* V2_U_Coord )
+    U1 = round.(1000 .* T3_U1_Coord)
+    U2 = round.(1000 .* T3_U2_Coord)
+    U3 = round.(1000 .* (T3_U1_Coord .+ T3_U2_Coord))
     for k in 1:length(U1)
-        pos1 = LT3 + find(x->(x == U1[k]), utmp)
-        pos2 = LT3 + find(x->(x == U2[k]), utmp)
-        pos3 = LT3 + find(x->(x == U3[k]), utmp)
+        pos1 = LT3 .+ findall(x->(x == U1[k]), utmp)
+        pos2 = LT3 .+ findall(x->(x == U2[k]), utmp)
+        pos3 = LT3 .+ findall(x->(x == U3[k]), utmp)
         Closure_index = vcat(Closure_index, hcat(pos1, pos2, pos3))
     end
     LT3 = maximum(Closure_index[:])
@@ -238,18 +243,19 @@ end
 # All channels are assumed to be independent
 # variance of sum of random variables = sum of random variables variance
 function diffphierr(DiffPhierr::Array, HDP::SparseMatrixCSC)
-    DiffPhiABerr = abs(HDP) * vec(DiffPhierr)
+    DiffPhiABerr = abs.(HDP) * vec(DiffPhierr)
 end
+
 # ---------------------------------------------------------------------------------
 # INDEPENDENT Phases Closures from index -- to put in PAINTEROIFITS.JL
 # ---------------------------------------------------------------------------------
 function independentT3(Closure_index::Matrix)
-    Cluster = Dict{}()
+    Cluster = Dict()
     Index = collect(1:size(Closure_index,1))
     m=0
     while sum(Index)>0
         m+=1
-        idxinit = find(Index.>0)[1]
+        idxinit = findall(Index.>0)[1]
         Cluster[m] = reshape(Closure_index[Index[idxinit],:],1,3)
         Index[idxinit] = 0
         nn = 0
@@ -269,9 +275,9 @@ end
 function searchfromclusterinlist(Cluster::Matrix,init::Vector,Index::Vector,Closure_index::Matrix)
     for n in Index
       if n>0
-        if( !isempty( find( init[1] .== Closure_index[n,:] ) )
-          ||!isempty( find( init[2] .== Closure_index[n,:] ) )
-          ||!isempty( find( init[3] .== Closure_index[n,:] ) ) )
+        if( !isempty( findall( init[1] .== Closure_index[n,:] ) )
+          ||!isempty( findall( init[2] .== Closure_index[n,:] ) )
+          ||!isempty( findall( init[3] .== Closure_index[n,:] ) ) )
             Cluster = vcat( Cluster , reshape(Closure_index[n,:],1,3) )
             Index[n] = 0
         end
@@ -284,11 +290,11 @@ end
 # ---------------------------------------------------------------------------------
 function basesincluster(Cluster::Dict)
     Nc = length(Cluster)
-    basenb = Dict{}()
+    basenb = Dict()
     for n in 1:Nc
         vecclust = sort( vec( Cluster[n] ) )
         indpos = vcat(1, diff( vecclust ).>0)
-        basenb[n] = round(Int, vecclust[ (vecclust.*indpos).>0 ])
+        basenb[n] = round.(Int, vecclust[ (vecclust.*indpos).>0 ])
     end
     return basenb
 end
@@ -297,7 +303,7 @@ end
 # ---------------------------------------------------------------------------------
 function makeclusterordered(Cluster::Dict,baseNb::Dict)
   Nc = length(Cluster)
-  theorderedcluster = Dict{}()
+  theorderedcluster = Dict()
   for n in 1:Nc
       thecluster = Cluster[n]
       baseinthecluster = baseNb[n]
@@ -305,10 +311,10 @@ function makeclusterordered(Cluster::Dict,baseNb::Dict)
       nt3 = size(thecluster,1)
       orderedbaseinthecluster = collect(1:numberofindependentbaseinthecluster)
       thevectorizedcluster = vec(thecluster)
-      theorderedvectorizedcluster = zeros(thevectorizedcluster)
+      theorderedvectorizedcluster = zeros(Float64, size(thevectorizedcluster))
       for m in 1:numberofindependentbaseinthecluster
-          cond = find( thevectorizedcluster .==  baseinthecluster[m])
-          theorderedvectorizedcluster[cond] = orderedbaseinthecluster[m]
+          cond = findall( thevectorizedcluster .==  baseinthecluster[m])
+          theorderedvectorizedcluster[cond] .= orderedbaseinthecluster[m]
         end
       theorderedcluster[n] = reshape(theorderedvectorizedcluster,nt3,3)
   end
@@ -319,15 +325,16 @@ end
 # ---------------------------------------------------------------------------------
 function t3row(Closure_index::Matrix,Cluster::Dict)
   Nc = length(Cluster)
-  rowt3 = Dict{}()
+  rowt3 = Dict()
   for n in 1:Nc
       thecluster = Cluster[n]
       lc = size(thecluster,1)
       rowt3[n] = zeros(lc)
       for m in 1:lc
-          rowt3[n][m] = find( prod(Closure_index .== reshape(thecluster[m,:],1,3),2))[1]
+          rowt3[n][m] = findall( vec(prod(Closure_index .== reshape(thecluster[m,:],1,3), dims=2)) )[1]
       end
-      rowt3[n] = round(Int,rowt3[n])
+      rowt3[n] = round.(Int,rowt3[n])
   end
   return rowt3
 end
+

@@ -1,32 +1,32 @@
 Getting Started
 ===============
 
+Requirements & Compatibility
+----------------------------
+
+``PAINTER.jl`` is tested and fully compatible with **Julia 1.10 LTS** (and modern Julia 1.x releases).
+
+Package dependencies are managed via ``Project.toml``:
+
+* `OptimPackNextGen.jl <https://github.com/emmt/OptimPackNextGen.jl>`_: Julia interface for solving the phase proximal operator.
+* `OIFITS.jl <https://github.com/emmt/OIFITS.jl>`_: Julia support for OI-FITS v2 (optical interferometry data format).
+* `NFFT.jl <https://github.com/tknopp/NFFT.jl>`_: Julia implementation of the Non-equidistant Fast Fourier Transform.
+* `Wavelets.jl <https://github.com/JuliaDSP/Wavelets.jl>`_: Fast wavelet transforms.
+* `JLD2.jl <https://github.com/JuliaIO/JLD2.jl>`_: For saving and loading PAINTER data structures.
+* `PyPlot.jl <https://github.com/JuliaPy/PyPlot.jl>`_: Optional package for interactive 3D and residual plot displays.
+
 Installation
 ------------
 
-``PAINTER.jl`` uses the following registered Julia packages:
-
-* `OptimPack.jl <https://github.com/emmt/OptimPack.jl>`_: the Julia interface to `OptimPack <https://github.com/emmt/OptimPack>`_ for solving the phases proximal operator.
-* `OIFITS.jl <https://github.com/emmt/OIFITS.jl>`_: Julia support for OI-FITS (optical interferometry data format).
-* `NFFT.jl <https://github.com/tknopp/NFFT.jl>`_: Julia implementation of the Non-equidistant Fast Fourier Transform (NFFT).
-* `Wavelets.jl <https://github.com/JuliaDSP/Wavelets.jl>`_: A Julia package for fast wavelet transforms.
-* `HDF5.jl <https://github.com/timholy/HDF5.jl>`_: for writing JLD ("Julia data") variables.
-
-They will be *automaticaly* installed during ``PAINTER.jl`` installation.
-Note that they require development tools included for example for
-OSX in ``Command Line Tools`` and for ubuntu in the ``build-essential`` package.
-
-To install ``PAINTER.jl``, type from a Julia session the following commands:
+To activate and instantiate ``PAINTER.jl`` in Julia 1.10, run from a Julia session:
 
 .. code:: julia
 
-  Pkg.update()
-  Pkg.add("PAINTER")
+  using Pkg
+  Pkg.activate(".")
+  Pkg.instantiate()
 
 and relax!
-
-It is recommended to install ``PyPlot.jl`` to monitor the iterations of the algorithm when the number
-of wavelengths is small, e.g. < 30.  See `PyPlot.jl <https://github.com/stevengj/PyPlot.jl>`_ page.
 
 Usage
 -----
@@ -37,35 +37,20 @@ To load the ``PAINTER.jl`` module, type from a Julia session:
 
     using PAINTER
 
-If ``PyPlot`` is installed, it will be automatically loaded.
+If ``PyPlot`` is installed, it will be automatically loaded for graphical visualization when ``aff = true``.
 
-Iteration steps of ``PAINTER.jl`` are parallelized.
-To use parallel computing, start Julia with ``nprocs`` local process
-and load the module on all process:
+Parallelization
+---------------
+
+Iteration steps of ``PAINTER.jl`` are parallelized using ``Distributed`` and ``SharedArrays``.
+To use parallel computing across worker processes, start Julia with multiple worker threads or processes:
 
 .. code:: julia
 
-    $ julia -p nprocs
+    $ julia -p 4 --project
     julia> using PAINTER
 
-Path to ``OptimPack`` options
------------------------------
+Path to ``OptimPackNextGen`` options
+------------------------------------
 
-The file ``optpckpt.jl`` located in source file of ``PAINTER`` contains all OptimPack parameters for the phases proximal operator.
-
-  * ``ls``, ``scl``, ``gat``, ``grt``, ``vt``, ``memsize``, ``mxvl``, ``mxtr``, ``stpmn``, ``stpmx``. See  `OptimPack <https://github.com/emmt/OptimPack>`_ for details.
-
-  Default values are:
-
-  .. code:: julia
-
-    ls=OptimPack.MoreThuenteLineSearch(ftol=1e-8,gtol=0.95)
-    scl=OptimPack.SCALING\_OREN\_SPEDICATO
-    gat=0
-    grt=0
-    vt=false
-    memsize=100
-    mxvl=1000
-    mxtr=1000
-    stpmn=1E-20
-    stpmx=1E+20
+The file ``optpckpt.jl`` located in source file of ``PAINTER`` contains all OptimPackNextGen parameters for the phase proximal operator.

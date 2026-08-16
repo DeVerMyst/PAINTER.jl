@@ -1,5 +1,6 @@
 ###################################################################################
 # Antony Schutz 2015, ANR - POLCA - 2016
+# updated Antony Schutz 2026
 ###################################################################################
 # Pre calculus, MATRIX Inversion - Method involving orthogonal matrices
 # ---------------------------------------------------------------------------------
@@ -18,18 +19,19 @@ end
 # ---------------------------------------------------------------------------------
 # for parallel calculus of inverse
 function toinv(mat2inv)
-   return inv((mat2inv[2] * mat2inv[1] * mat2inv[1]') + speye(size(mat2inv[1], 1)))
+   n = size(mat2inv[1], 1)
+   return inv((mat2inv[2] * mat2inv[1] * mat2inv[1]') + sparse(I, n, n))
 end
 # ---------------------------------------------------------------------------------
 # Von Mises Weight estimation
 # ---------------------------------------------------------------------------------
 function ItKappa(K::Array{Float64,1};pre=1e-9)
-   costK(Km,kn) = abs2( Km - (1 - besseli(1,kn)./besseli(0,kn) ) )
+   costK(Km,kn) = abs2( Km - (1 - besseli.(1,kn)./besseli.(0,kn) ) )
     NK = length(K)
     est = zeros(NK)
     varK = K ./ pi
     for m in 1:NK
-        k,i = IterInKappa(costK,varK[m],0.,500.)
+        k,i = IterInKappa(costK,varK[m],0.0,500.0)
         it = 0
         while (sqrt(costK(varK[m],k[i]))>pre)&&(it<10)
             it+=1
@@ -41,13 +43,13 @@ function ItKappa(K::Array{Float64,1};pre=1e-9)
 end
 function IterInKappa(cost::Function, K::Float64,a::Float64,b::Float64;N=1000)
 
-    Kappa = collect(linspace(a,b,N))
-    est = 0.
+    Kappa = collect(range(a, b, length=N))
+    est = 0.0
     tmp = zeros(N)
     for n in 1 : N
         tmp[n] = cost(K,Kappa[n])
     end
-    return Kappa, indmin(tmp)
+    return Kappa, argmin(tmp)
 end
 
 # ---------------------------------------------------------------------------------
@@ -123,7 +125,7 @@ end
 function alldp(nb::Int64,nw::Int64)
     nbnw = (nb * nw)
     rowb = repeat(collect(1:(nb * (nw - 1))), inner = [2])
-    colb = vec(vcat(repmat(collect(1:nb)', 1, (nw-1)),collect((nb + 1):nbnw)'))
+    colb = vec(vcat(repeat(collect(1:nb)', 1, (nw-1)),collect((nb + 1):nbnw)'))
     Valueb = repeat(vcat(1,-1), outer=[nb*(nw-1)])
     HDP = sparse(rowb, colb, Valueb, nb * (nw-1), nbnw)
     return HDP
@@ -131,16 +133,16 @@ end
 # case visphi is phases of complexe visibilities
 function nodp(nb::Int64,nw::Int64)
     nbnw = (nb * nw)
-    HDP = speye(nbnw)
+    HDP = sparse(I, nbnw, nbnw)
     return HDP
 end
 # All differential phase, with reference channel defined by lambdaref
 function alldpref(nb::Int64,nw::Int64,lambdaref::Int64)
-    tmp = (lambdaref-1)*nb + collect(1:nb)'
+    tmp = (lambdaref-1)*nb .+ collect(1:nb)'
     nbnw = (nb * nw)
     rowb = repeat(collect(1:(nb * (nw - 1))), inner = [2])
 
-    colb = vec( vcat( repmat(tmp, 1, nw - 1), hcat( collect( 1:(tmp[1] - 1) )', collect( (1 + tmp[end]):nbnw )' ) ))
+    colb = vec( vcat( repeat(tmp, 1, nw - 1), hcat( collect( 1:(tmp[1] - 1) )', collect( (1 + tmp[end]):nbnw )' ) ))
     Valueb = repeat(vcat(1,-1), outer=[nb*(nw-1)])
     HDP = sparse(rowb, colb, Valueb, nb * (nw-1), nbnw)
    return HDP
@@ -164,19 +166,19 @@ function framedp(nb::Int64,nw::Int64,horiz::Int64)
     Colb    = Int64[]
     Valueb  = Int64[]
     for n   in 1:nbloc
-        rowbtm = (n-1)*nb*(horiz) + repeat(collect(1:(nb * horiz)), inner = [2])
-        Colbtm = (n-1)*nb*(horiz+1) + vcat( repmat(collect(1:nb)',1,horiz), collect(nb+1:nb*(horiz+1))' )
-        Valuebtm = repmat(vcat(1,-1),nb*horiz,1)
-        rowb    = vcat(rowb, round(Int,rowbtm))
-        Colb    = vcat(Colb, vec(round(Int,Colbtm)))
-        Valueb  = vcat(Valueb, vec(round(Int,Valuebtm)))
+        rowbtm = (n-1)*nb*(horiz) .+ repeat(collect(1:(nb * horiz)), inner = [2])
+        Colbtm = (n-1)*nb*(horiz+1) .+ vcat( repeat(collect(1:nb)',1,horiz), collect(nb+1:nb*(horiz+1))' )
+        Valuebtm = repeat(vcat(1,-1),nb*horiz,1)
+        rowb    = vcat(rowb, round.(Int,rowbtm))
+        Colb    = vcat(Colb, vec(round.(Int,Colbtm)))
+        Valueb  = vcat(Valueb, vec(round.(Int,Valuebtm)))
     end
     # % rest
     horiz2  = round(Int, (nb*nw-maximum( vec(Colb) ))/nb-1 )
     if horiz2>0
-        rowbtm  = round(Int, maximum( vec(rowb) )) +repeat(collect(1:(nb * horiz2)), inner = [2])
-        Colbtm  = round(Int, maximum( vec(Colb) )) + vcat( repmat(collect(1:nb)',1,horiz2), collect(nb+1:nb*(horiz2+1))' )
-        Valuebtm = repmat(vcat(1,-1),nb*horiz2,1)
+        rowbtm  = round(Int, maximum( vec(rowb) )) .+ repeat(collect(1:(nb * horiz2)), inner = [2])
+        Colbtm  = round(Int, maximum( vec(Colb) )) .+ vcat( repeat(collect(1:nb)',1,horiz2), collect(nb+1:nb*(horiz2+1))' )
+        Valuebtm = repeat(vcat(1,-1),nb*horiz2,1)
         rowb    = vcat(rowb, rowbtm)
         Colb    = vcat(Colb, vec(Colbtm))
         Valueb  = vcat(Valueb, vec(Valuebtm))
@@ -190,7 +192,7 @@ function slidingdp(nb::Int64,nw::Int64,horiz::Int64)
     horiz = horiz-1;
     nbnw = (nb * nw)
     row1 = repeat(collect(1:(nb*horiz)), inner = [2])
-    col1 = vec(vcat(repmat(collect(1:nb)', 1, horiz),collect((nb + 1):(nb*(horiz+1)))'))
+    col1 = vec(vcat(repeat(collect(1:nb)', 1, horiz),collect((nb + 1):(nb*(horiz+1)))'))
     value1 = repeat(vcat(1,-1), outer=[nb*horiz])
 
     row2    = Int64[]
@@ -199,12 +201,12 @@ function slidingdp(nb::Int64,nw::Int64,horiz::Int64)
 
     vnb = collect(1:nb)
     for n   in 1:(nw-1-horiz)
-        rowbtm = (n-1)*nb + maximum(row1) + repeat(vnb, inner = [2])
-        colbtm = vcat(n*nb + vnb' , (n-1)*nb + maximum(col1) + vnb')
-        valuebtm = repmat(vcat(1,-1),nb,1)
-        row2 = vcat(row2, round(Int,rowbtm))
-        col2 = vcat(col2, vec(round(Int,colbtm)))
-        value2 = vcat(value2, vec(round(Int,valuebtm)))
+        rowbtm = (n-1)*nb .+ maximum(row1) .+ repeat(vnb, inner = [2])
+        colbtm = vcat(n*nb .+ vnb' , (n-1)*nb .+ maximum(col1) .+ vnb')
+        valuebtm = repeat(vcat(1,-1),nb,1)
+        row2 = vcat(row2, round.(Int,rowbtm))
+        col2 = vcat(col2, vec(round.(Int,colbtm)))
+        value2 = vcat(value2, vec(round.(Int,valuebtm)))
     end
 
     row = vcat(row1, row2)
@@ -222,14 +224,16 @@ function planarray_par(tab_u::Array,tab_v::Array,nx::Int,nw::Int)
 # tab_u and tab_v are spatial frequencies
 # nx is images side size
 # nw is the number of wavelength
-    Mtmp = [( hcat(tab_u[:,n] / nx, tab_v[:,n] / nx)', nx) for n in 1:nw]
+    Mtmp = [( Matrix(hcat(tab_u[:,n] / nx, tab_v[:,n] / nx)'), nx) for n in 1:nw]
     return pmap(toplan, Mtmp)
 end
 # ---------------------------------------------------------------------------------
 # for parallel calculus
 function toplan(Mtmp)
-    NFFTPlan(Mtmp[1], (Mtmp[2], Mtmp[2]))
+    k = clamp.(Matrix(Mtmp[1]), -0.499999, 0.499999)
+    NFFTPlan(k, (Mtmp[2], Mtmp[2]))
 end
+
 ###################################################################################
 # Matrices involved in data model
 # ---------------------------------------------------------------------------------
@@ -274,10 +278,11 @@ function non_uniform_dft_par(UVMAT)
 # UVMAT[2] : V
 # UVMAT[3] : nx
 # UVMAT[4] : nb
-    k1  	= repmat(collect((-UVMAT[3] / 2):(-1 + (UVMAT[3] / 2))), 1, UVMAT[3])
-    k1m 	= repmat((vec(k1 )' / UVMAT[3]), UVMAT[4], 1)
-    k2m 	= repmat((vec(k1')' / UVMAT[3]), UVMAT[4], 1)
-    um 		= repmat(vec(UVMAT[1]), 1, (UVMAT[3] * UVMAT[3]))
-    vm 		= repmat(vec(UVMAT[2]), 1, (UVMAT[3] * UVMAT[3]))
-    return exp(-2 * im * pi * ((k1m .* um) + (k2m .* vm) )) ./ UVMAT[3]
+    k1  	= repeat(collect((-UVMAT[3] / 2):(-1 + (UVMAT[3] / 2))), 1, UVMAT[3])
+    k1m 	= repeat((vec(k1 )' / UVMAT[3]), UVMAT[4], 1)
+    k2m 	= repeat((vec(k1')' / UVMAT[3]), UVMAT[4], 1)
+    um 		= repeat(vec(UVMAT[1]), 1, (UVMAT[3] * UVMAT[3]))
+    vm 		= repeat(vec(UVMAT[2]), 1, (UVMAT[3] * UVMAT[3]))
+    return exp.(-2 * im * pi * ((k1m .* um) + (k2m .* vm) )) ./ UVMAT[3]
 end
+

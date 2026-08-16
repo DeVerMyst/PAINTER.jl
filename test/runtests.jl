@@ -1,4 +1,5 @@
 using PAINTER
-using Base.Test
+using Test
 
 include("paintertest.jl")
+

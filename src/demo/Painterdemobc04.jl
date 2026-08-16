@@ -1,4 +1,13 @@
-using PyPlot
+###################################################################################
+# Antony Schutz 2015, ANR - POLCA - 2016
+# updated Antony Schutz 2026
+###################################################################################
+using PAINTER
+try
+    using PyPlot
+catch
+    # PyPlot optional
+end
 
 function bc04plotfct(PDATA::PAINTER.PAINTER_Data,OIDATA::PAINTER.PAINTER_Input)
     nx=OIDATA.nx
@@ -11,17 +20,19 @@ function bc04plotfct(PDATA::PAINTER.PAINTER_Data,OIDATA::PAINTER.PAINTER_Input)
       w=1.
     end
 
-    indpix=linspace(-(FOV / 2), (FOV / 2), nx)
-    pos=round(Int, [1, round(Int,nx / 4), round(Int,nx / 2), round(Int,nx * 3 / 4), nx])
-    X3D= squeeze(sqrt( x .* max(0, w) .* max(x,0) ),3)
+    indpix=range(-(FOV / 2), (FOV / 2), length=nx)
+    pos=round.(Int, [1, round(Int,nx / 4), round(Int,nx / 2), round(Int,nx * 3 / 4), nx])
+    X3D= dropdims(sqrt.( x .* max.(0.0, w) .* max.(x, 0.0) ), dims=3)
 
-    imshow( rotr90(X3D)  , origin = "lower")
+    if isdefined(Main, :PyPlot)
+        imshow( rotr90(X3D)  , origin = "lower")
 
-    xticks(collect(pos - 1), round(Int,indpix[pos] * 1000) )
-    xlabel("FOV (mas)")
+        xticks(collect(pos .- 1), round.(Int,indpix[pos] .* 1000) )
+        xlabel("FOV (mas)")
 
-    yticks(collect(pos - 1), round(Int,indpix[pos] * 1000) )
-    ylabel("FOV (mas)")
+        yticks(collect(pos .- 1), round.(Int,indpix[pos] .* 1000) )
+        ylabel("FOV (mas)")
+    end
 end
 
 
@@ -34,13 +45,13 @@ println("| 1 Wavelength DEMO Beauty Constest 2004 |")
 println(" -----------------------------------------")
 println("")
 
-Folder= joinpath(dirname(@__FILE__), "OIFITS_bc04")
+Folder= joinpath(@__DIR__, "OIFITS_bc04")
 
-savepath="bc04.jld"
+savepath=joinpath(@__DIR__, "bc04.jld2")
 CountPlot=25
 nbitermax= 2000
 PlotFct=bc04plotfct
-aff=true
+aff=isdefined(Main, :PyPlot)
 FOV = 0.05 * 1e-3 * 242
 
 
@@ -69,11 +80,11 @@ OIDATA, PDATA=PAINTER.painter(nbitermax=nbitermax,nx=nx,FOV=FOV,
   PlotFct=PlotFct,aff=aff,CountPlot=CountPlot,Folder=Folder)
 
 
-# save data struture in .jld files
+# save data structure in .jld2 files
 println("save results of BC2004 data")
 PAINTER.paintersave(savepath,PDATA,OIDATA)
 
-# load data struture in .jld files
+# load data structure in .jld2 files
 println("load results of BC2004 data")
 PDATA, OIDATA=PAINTER.painterload(savepath)
 

@@ -8,15 +8,31 @@
 # This file is part of PAINTER.jl which is licensed under the MIT "Expat"
 # License:
 #
-# Copyright (C) 2015, Antony Schutz, Andre Ferrari.
+# Copyright (C) 2015-2026, Antony Schutz, Andre Ferrari.
+# Updated in 2026
 #
 #------------------------------------------------------------------------------
 module PAINTER
-    using JLD
+    using SharedArrays
+    using Distributed
+    using LinearAlgebra
+    using SparseArrays
+    using Statistics
+    using SpecialFunctions
+    using FFTW
+    using Printf
+    using Dates
+    using JLD2
+    using FITSIO
     using OIFITS
-    using OptimPack
+    using OptimPackNextGen
     using NFFT
     using Wavelets
+
+
+
+
+
 
     export painter, painterdemo, mask, paintersave, painterload, painterfitsexport, painterplotfct, WT, optiminit
 
@@ -32,3 +48,4 @@ module PAINTER
     include("painterplot.jl")
     include("optpckpt.jl")
 end
+

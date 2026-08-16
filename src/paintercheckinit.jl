@@ -1,33 +1,11 @@
 ###################################################################################
 # Antony Schutz 2015, ANR - POLCA - 2016
+# updated Antony Schutz 2026
 ###################################################################################
 function checkPack()
-
-    if( Pkg.installed("OptimPack") == nothing )
-        error("OptimPack.jl not installed")
-    end
-
-    # NFFT
-    if( Pkg.installed("NFFT") == nothing )
-        error("NFFT.jl not installed")
-    end
-
-    # Wavelets
-    if( Pkg.installed("Wavelets") == nothing )
-        error("Wavelets.jl not installed")
-    end
-
-    # OIFITS
-    if( Pkg.installed("OIFITS") == nothing )
-        error("OIFITS.jl not installed")
-    end
-
-    # HDF5
-    if( Pkg.installed("JLD") == nothing )
-        error("JLD.jl not installed")
-    end
-
+    return true
 end
+
 # ---------------------------------------------------------------------------------
 # Check 3D mask
 # ---------------------------------------------------------------------------------
@@ -54,7 +32,7 @@ function checkmask(mask3D::Array,nx::Int,nw::Int)
         a = length(mask3D)
 
         if  a == nx * nx
-          mask3D = reshape(repmat(reshape(vec(mask3D), nx, nx), 1, nw), nx, nx, nw)
+          mask3D = reshape(repeat(reshape(vec(mask3D), nx, nx), 1, nw), nx, nx, nw)
 
         else
           error(" dims of mask3D =1, mask3D must be nx*nx (nx: Nb pixels)")
@@ -75,7 +53,7 @@ function checkmask(mask3D::Array,nx::Int,nw::Int)
         (a,b) = size(mask3D)
 
         if (a == nx)&&(b == nx)
-            mask3D = reshape(repmat(mask3D, 1, nw), nx, nx, nw)
+            mask3D = reshape(repeat(mask3D, 1, nw), nx, nx, nw)
 
         elseif (a == nx*nx)&&(b == nw)
             mask3D = reshape(mask3D, nx, nx, nw)
@@ -101,8 +79,9 @@ function inityc(xinit::Array,nb::Int,nx::Int,nw::Int,plan::Array)
     yc = zeros(Complex{Float64},nb,nw)
 
     for n in 1:nw
-        yc[:,n] = nfft(plan[n], im * 0. + xinit[:, :, n]) / nx
+        yc[:,n] = (plan[n] * (im * 0. .+ xinit[:, :, n])) / nx
     end
+
 
     return yc
 end
@@ -121,14 +100,14 @@ function checkinit(xinit::Array,nb::Int,nx::Int,nw::Int,plan::Array)
 # plan: non uniform fft plan
     if isempty(xinit)
         xinit = zeros(nx, nx, nw)
-        xinit[round(Int,  (nx / 2) + 1), round(Int, (nx / 2) + 1),:] = 1
+        xinit[round(Int,  (nx / 2) + 1), round(Int, (nx / 2) + 1), :] .= 1
         yc = inityc(xinit, nb, nx, nw, plan)
     end
 
     if ndims(xinit) == 1
         if size(xinit, 1) == nx * nx
             println("Gray vectorized Initial estimate")
-            xinit = reshape(repmat(reshape(xinit, nx, nx), 1, nw), nx, nx, nw)
+            xinit = reshape(repeat(reshape(xinit, nx, nx), 1, nw), nx, nx, nw)
             yc = inityc(xinit, nb, nx, nw, plan)
 
         elseif size(xinit, 1) == nx * nx * nw
@@ -139,15 +118,16 @@ function checkinit(xinit::Array,nb::Int,nx::Int,nw::Int,plan::Array)
         elseif size(xinit,1) == nb * nw
             println("Input is vectorized Colored complexe visibilities (warm start will be less good)")
             xinit = zeros(nx, nx, nw)
-            yc = reshape(xinit, nb, nw) + im * 0.
+            yc = reshape(xinit, nb, nw) .+ im * 0.0
         end
 
     elseif ndims(xinit) == 2
 
         if (size(xinit, 1) == nx)&&(size(xinit, 2) == nx)
             println("Gray images Initial estimate")
-            xinit = reshape(repmat(xinit, 1, nw), nx, nx, nw)
+            xinit = reshape(repeat(xinit, 1, nw), nx, nx, nw)
             yc = inityc(xinit, nb, nx, nw, plan)
+
 
         elseif (size(xinit, 1) == (nx * nx))&&(size(xinit, 2) == nw)
             println("Colored vectorized images as Initial estimate")
@@ -191,20 +171,21 @@ function mask(nx::Int,side::Int;choice="square")
     if(choice == "square")
         side2 = round(Int, nx / 2) - side
         mask3D = ones(nx, nx)
-        mask3D[1:(1 + side2), :] = 0
-        mask3D[:, 1:(1 + side2)] = 0
-        mask3D[(nx - side2):nx, :] = 0
-        mask3D[:, (nx - side2):nx] = 0
+        mask3D[1:(1 + side2), :] .= 0
+        mask3D[:, 1:(1 + side2)] .= 0
+        mask3D[(nx - side2):nx, :] .= 0
+        mask3D[:, (nx - side2):nx] .= 0
 
     elseif(choice == "disk")
         xg = reshape(repeat(collect(1:nx), outer=[nx]), nx, nx)
         yg = xg'
-        rg = sqrt( (xg - .5 - (nx / 2)).^2 + (yg - .5 - (nx / 2)).^2 )
-        mask3D = float(abs(rg) .< (side + .5))
+        rg = sqrt.( (xg .- 0.5 .- (nx / 2)).^2 .+ (yg .- 0.5 .- (nx / 2)).^2 )
+        mask3D = Float64.(abs.(rg) .< (side + 0.5))
     end
 
     return mask3D
 end
+
 ###################################################################################
 # PAINTER Config
 ###################################################################################
@@ -229,7 +210,7 @@ end
 # xinit3D       : Initial Estimate: can be a path to a fits file, or to data image (2D or 3D in both case)
 ###################################################################################
 function painterinit(OIDATA::PAINTER_Input,Folder,nx,lambda_spat,lambda_spec,lambda_L1,epsilon,rho_y, rho_y_gamma, rho_y_xi,
-  rho_spat,rho_spec,rho_ps,alpha,beta,eps1,eps2,FOV,mask3D,xinit3D,Wvlt,dptype,dpprm,indwvl,PlotFct)
+  rho_spat,rho_spec,rho_ps,alpha,beta,eps1,eps2,FOV,mask3D,xinit3D,Wvlt,dptype,dpprm,indwvl,PlotFct; gpu=false)
 # check if user parameters are valid parameters, correct them if type is not good or replace by default if parameter are not valid
 
 # if only 1 wavelength, no spectral regularization
@@ -448,11 +429,16 @@ function painterinit(OIDATA::PAINTER_Input,Folder,nx,lambda_spat,lambda_spec,lam
 
 # if pwd/OIFITS does not exits so, search in user/.julia/vx.x/PAINTER/src/OIFITS
     if !isdir(cpath)
-        cptmp = cpath
-        cpath = joinpath(dirname(@__FILE__), "OIFITS")
-        println("OIFITS files folder does not exists in $cptmp, replaced by default $cpath")
-        println("")
+        if isdir(abspath(cpath))
+            cpath = abspath(cpath)
+        else
+            cptmp = cpath
+            cpath = joinpath(dirname(@__FILE__), "OIFITS")
+            println("OIFITS files folder does not exists in $cptmp, replaced by default $cpath")
+            println("")
+        end
     end
+
 
     pathprint = cpath
 
@@ -511,6 +497,7 @@ function painterinit(OIDATA::PAINTER_Input,Folder,nx,lambda_spat,lambda_spec,lam
     OIDATA.Wvlt = Wvlt
     OIDATA.dptype = dptype
     OIDATA.dpprm = dpprm
+    OIDATA.gpu = gpu
     return OIDATA
 end
 ###################################################################################
@@ -540,11 +527,12 @@ function painterarrayinit(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
     PDATA.tau_v = zeros(Float64, OIDATA.nx, OIDATA.nx, OIDATA.nw)
     PDATA.tau_r = zeros(Float64, OIDATA.nx, OIDATA.nx, OIDATA.nw)
     PDATA.Fx = zeros(Complex{Float64}, (OIDATA.nb, OIDATA.nw))
-    PDATA.tau_xc = zeros(Complex128, OIDATA.nb, OIDATA.nw)
-    PDATA.tau_pwc = zeros(Complex128, OIDATA.nb, OIDATA.nw)
-    PDATA.tau_xic = zeros(Complex128, OIDATA.nb, OIDATA.nw)
-    PDATA.y_v2 = zeros(Complex128, OIDATA.nb, OIDATA.nw)
-    PDATA.y_phi = zeros(Complex128, OIDATA.nb, OIDATA.nw)
+    PDATA.tau_xc = zeros(ComplexF64, OIDATA.nb, OIDATA.nw)
+    PDATA.tau_pwc = zeros(ComplexF64, OIDATA.nb, OIDATA.nw)
+    PDATA.tau_xic = zeros(ComplexF64, OIDATA.nb, OIDATA.nw)
+    PDATA.y_v2 = zeros(ComplexF64, OIDATA.nb, OIDATA.nw)
+    PDATA.y_phi = zeros(ComplexF64, OIDATA.nb, OIDATA.nw)
+
     PDATA.yc, OIDATA.xinit3D = checkinit(OIDATA.xinit3D, OIDATA.nb, OIDATA.nx, OIDATA.nw, PDATA.plan)
     PDATA.z = zeros(Float64, OIDATA.nx, OIDATA.nx, OIDATA.nw, nwvlt)
     PDATA.v = zeros(Float64, OIDATA.nx, OIDATA.nx, OIDATA.nw)
@@ -579,7 +567,7 @@ function painterautoparametersinit(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
 
     # give to initial estimate the good power in each channel
     for n in 1:OIDATA.nw
-        factor = sqrt( sum(OIDATA.P[:,n]) ./ sum(abs2(PDATA.yc[:,n])) )
+        factor = sqrt( sum(OIDATA.P[:,n]) ./ sum(abs2.(PDATA.yc[:,n])) )
         OIDATA.xinit3D[:,:,n] = OIDATA.xinit3D[:,:,n]  *  factor
         PDATA.yc[:,n] = PDATA.yc[:,n] * factor
     end
@@ -594,16 +582,16 @@ end
 ###################################################################################
 # Compute Hessian from initial estimate
 function compute_hessianVP(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
-    diagofhessV2 = (-4 ./ OIDATA.W) .* ( OIDATA.P - 3* abs2( PDATA.yc ) )
+    diagofhessV2 = (-4 ./ OIDATA.W) .* ( OIDATA.P .- 3 .* abs2.( PDATA.yc ) )
     miniv2 = minimum(diagofhessV2)
 
     vp = zeros( length(OIDATA.K) )
     for n in 1 : length(OIDATA.K)
       H = PDATA.H[n]
-      dK = diagm( OIDATA.K[n] )
-      dX = diagm( cos( H*vec(angle(PDATA.yc[OIDATA.baseNb[n],:])) - OIDATA.Xi[n]  ))
+      dK = Diagonal( OIDATA.K[n] )
+      dX = Diagonal( cos.( H*vec(angle.(PDATA.yc[OIDATA.baseNb[n],:])) .- OIDATA.Xi[n]  ))
       hess = H' * dK * dX * H
-      vp[n] = eigs(hess,nev=1,which=:SR)[1][1]
+      vp[n] = minimum(real(eigvals(Matrix(hess))))
     end
     minivp = minimum(vp)
     return miniv2, minivp
@@ -628,39 +616,40 @@ function painterlagrangemultipliersinit(PDATA::PAINTER_Data,OIDATA::PAINTER_Inpu
     lambda_spec = OIDATA.lambda_spec
     lambda_L1 = OIDATA.lambda_L1
 
-    vHt = convert( SharedArray, zeros(nx, nx, nw))
-    Hx = convert( SharedArray, zeros( nx, nx, nw, NWvlt))
+    vHt = SharedArray{Float64}((nx, nx, nw))
+    Hx = SharedArray{Float64}((nx, nx, nw, NWvlt))
 
     # Cube of flux
     flux_cube = 1. # vec(sum(OIDATA.P,1))
 
     if rho_spat >0
         tmpx = copy(OIDATA.xinit3D)
-        @sync @parallel for ind in 1:nw*NWvlt
-            n,b = ind2sub((nw,NWvlt),ind)
+        @sync @distributed for ind in 1:nw*NWvlt
+            n, b = Tuple(CartesianIndices((nw, NWvlt))[ind])
             Hx[:, :, n, b] = dwt(tmpx[:, :, n], wavelet(Wvlt[b]))
         end
         # update of z
         PDATA.z = copy(Hx)
-        PDATA.z = max(1 - ((flux_cube.*lambda_spat / rho_spat) ./ abs(PDATA.z)), 0.) .* PDATA.z
+        PDATA.z = max.(1 .- ((flux_cube.*lambda_spat / rho_spat) ./ abs.(PDATA.z)), 0.0) .* PDATA.z
     end
 
     # update of v
     if rho_spec >0
         PDATA.v = OIDATA.xinit3D  / 2.
         vecv = permutedims(PDATA.v, [3, 1, 2])
-        @sync @parallel for ind in 1:nx*nx
-            m,n = ind2sub((nx,nx),ind)
+        @sync @distributed for ind in 1:nx*nx
+            m, n = Tuple(CartesianIndices((nx, nx))[ind])
             vHt[m, n, :] = dct(vecv[:, m, n] )
         end
         # update of r
         PDATA.r = copy(vHt)
-        PDATA.r = max(1 - (lambda_spec / rho_spec) ./ abs(PDATA.r), 0) .* PDATA.r
+        PDATA.r = max.(1 .- (lambda_spec / rho_spec) ./ abs.(PDATA.r), 0.0) .* PDATA.r
     end
+
 
     # update of w
     if rho_ps>0
-        PDATA.w = max(max(0.0, OIDATA.xinit3D) .* OIDATA.mask3D - flux_cube.*lambda_L1, 0)
+        PDATA.w = max.(max.(0.0, OIDATA.xinit3D) .* OIDATA.mask3D .- flux_cube.*lambda_L1, 0.0)
         PDATA.tau_w = rho_ps * (OIDATA.xinit3D - PDATA.w)
     end
 
@@ -674,4 +663,5 @@ function painterlagrangemultipliersinit(PDATA::PAINTER_Data,OIDATA::PAINTER_Inpu
     end
 
     return PDATA,OIDATA
+
 end

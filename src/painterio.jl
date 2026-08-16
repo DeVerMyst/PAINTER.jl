@@ -1,169 +1,69 @@
 ###################################################################################
 # Antony Schutz 2015, ANR - POLCA - 2016
+# updated Antony Schutz 2026
 ###################################################################################
 ## PAINTER Save and Load utilities
-function paintersave(savepath::String,PDATA::PAINTER_Data,OIDATA::PAINTER_Input) #,OPTOPT::OptOptions)
-    JLD.save(string("OIDATA_",savepath),
-        "Folder", OIDATA.Folder,
-        "FilesName", OIDATA.FilesName,
-        "indfile", OIDATA.indfile,
-        "indwvl", OIDATA.indwvl,
-        "wvl", OIDATA.wvl,
-        "U", OIDATA.U,
-        "V",OIDATA.V,
-        "P", OIDATA.P,
-        "W", OIDATA.W,
-        "Xi", OIDATA.Xi,
-        "K", OIDATA.K,
-        "Closure_index", OIDATA.Closure_index,
-        "nb", OIDATA.nb,
-        "nw",OIDATA.nw,
-        "nx",OIDATA.nx,
-        "FOV", OIDATA.FOV,
-        "lambda_spat", OIDATA.lambda_spat,
-        "lambda_spec", OIDATA.lambda_spec,
-        "lambda_L1", OIDATA.lambda_L1,
-        "rho_y", OIDATA.rho_y,
-        "rho_y_gamma", OIDATA.rho_y_gamma,
-        "rho_y_xi", OIDATA.rho_y_xi,
+function paintersave(savepath::String, PDATA::PAINTER_Data, OIDATA::PAINTER_Input)
+    dir, file = splitdir(savepath)
+    oidata_path = joinpath(dir, "OIDATA_" * file)
+    pdata_path  = joinpath(dir, "PDATA_" * file)
 
-        "rho_spat", OIDATA.rho_spat,
-        "rho_spec", OIDATA.rho_spec,
-        "rho_ps", OIDATA.rho_ps,
-        "alpha", OIDATA.alpha,
-        "beta", OIDATA.beta,
-        "eps1", OIDATA.eps1,
-        "eps2", OIDATA.eps2,
-        "epsilon", OIDATA.epsilon,
-        "mask3D", OIDATA.mask3D,
-        "xinit3D", OIDATA.xinit3D,
-        "Wvlt", OIDATA.Wvlt,
-        "T3", OIDATA.T3,
-        "T3err", OIDATA.T3err,
-        "DP", OIDATA.DP,
-        "DPerr", OIDATA.DPerr,
-        "dptype", OIDATA.dptype ,
-        "dpprm", OIDATA.dpprm,
-        "baseNb", OIDATA.baseNb,
-        "orderedCluster", OIDATA.orderedCluster,
-        "norm", OIDATA.norm
-        )
+    # Metaprogrammed dynamic field dictionary extraction
+    oi_dict = Dict{String, Any}(string(f) => getproperty(OIDATA, f) for f in fieldnames(typeof(OIDATA)))
+    p_dict  = Dict{String, Any}(string(f) => getproperty(PDATA, f) for f in fieldnames(typeof(PDATA)) if f != :plan)
 
-    JLD.save(string("PDATA_",savepath),
-        "eta", PDATA.eta,
-        # "plan", PDATA.plan,
-        "F3D", PDATA.F3D,
-        "H", PDATA.H,
-        "M", PDATA.M,
-        "x", PDATA.x,
-        "z", PDATA.z,
-        "v", PDATA.v,
-        "r", PDATA.r,
-        "w", PDATA.w,
-        "tau_s", PDATA.tau_s,
-        "tau_w", PDATA.tau_w,
-        "tau_v", PDATA.tau_v,
-        "tau_r", PDATA.tau_r,
-        "tau_xc", PDATA.tau_xc,
-        "tau_pwc", PDATA.tau_pwc,
-        "tau_xic", PDATA.tau_xic,
-        "Fx", PDATA.Fx,
-        "yc", PDATA.yc,
-        "y_v2", PDATA.y_v2,
-        "y_phi", PDATA.y_phi,
-        "crit1", PDATA.crit1,
-        "crit2", PDATA.crit2,
-        "ind", PDATA.ind,
-        "CountPlot", PDATA.CountPlot,
-        "count", PDATA.count
-        )
+    # Parallel asynchronous file write to disk
+    @sync begin
+        @async JLD2.save(oidata_path, oi_dict)
+        @async JLD2.save(pdata_path, p_dict)
+    end
 end
 
-function painterload(loadpath::String)
-# OIDATA
+
+function painterload(loadpath::String; replan::Bool=true)
+    dir, file = splitdir(loadpath)
+    oidata_path = joinpath(dir, "OIDATA_" * file)
+    pdata_path = joinpath(dir, "PDATA_" * file)
+
+    # Parallel asynchronous I/O read of both JLD2 files
+    tmp_oi = Dict{String, Any}()
+    tmp_p  = Dict{String, Any}()
+
+    @sync begin
+        @async tmp_oi = JLD2.load(oidata_path)
+        @async tmp_p  = JLD2.load(pdata_path)
+    end
+
+    # Metaprogrammed field assignment for OIDATA
     OIDATA = painterinputinit()
-    tmp = JLD.load(string("OIDATA_",loadpath))
-    OIDATA.T3 = tmp["T3"]
-    OIDATA.DP = tmp["DP"]
-    OIDATA.T3err = tmp["T3err"]
-    OIDATA.DPerr = tmp["DPerr"]
-    OIDATA.Folder = tmp["Folder"]
-    OIDATA.FilesName = tmp["FilesName"]
-    OIDATA.indfile = tmp["indfile"]
-    OIDATA.indwvl = tmp["indwvl"]
-    OIDATA.wvl = tmp["wvl"]
-    OIDATA.U = tmp["U"]
-    OIDATA.V = tmp["V"]
-    OIDATA.P = tmp["P"]
-    OIDATA.W = tmp["W"]
-    OIDATA.Xi = tmp["Xi"]
-    OIDATA.K = tmp["K"]
-    OIDATA.Closure_index = tmp["Closure_index"]
-    OIDATA.nb = tmp["nb"]
-    OIDATA.nw = tmp["nw"]
-    OIDATA.nx = tmp["nx"]
-    OIDATA.FOV = tmp["FOV"]
-    OIDATA.lambda_spat = tmp["lambda_spat"]
-    OIDATA.lambda_spec = tmp["lambda_spec"]
-    OIDATA.lambda_L1 = tmp["lambda_L1"]
+    for field in fieldnames(typeof(OIDATA))
+        fname = string(field)
+        if haskey(tmp_oi, fname)
+            setproperty!(OIDATA, field, tmp_oi[fname])
+        end
+    end
 
-    OIDATA.rho_y = tmp["rho_y"]
+    # Metaprogrammed field assignment for PDATA
+    PDATA = painterdatainit()
+    for field in fieldnames(typeof(PDATA))
+        field == :plan && continue
+        fname = string(field)
+        if haskey(tmp_p, fname)
+            setproperty!(PDATA, field, tmp_p[fname])
+        end
+    end
 
-    OIDATA.rho_y_gamma = tmp["rho_y_gamma"]
-    OIDATA.rho_y_xi = tmp["rho_y_xi"]
+    # Re-calculate NFFT plans if requested and coordinates exist
+    if replan && !isempty(OIDATA.U) && !isempty(OIDATA.V)
+        DegRd = 2.0 * pi / 360.0
+        RadAs = 3600.0 / DegRd
+        coef  = OIDATA.FOV / RadAs
+        PDATA.plan = planarray_par(OIDATA.U * coef, OIDATA.V * coef, OIDATA.nx, OIDATA.nw)
+    end
 
-    OIDATA.rho_spat = tmp["rho_spat"]
-    OIDATA.rho_spec = tmp["rho_spec"]
-    OIDATA.rho_ps = tmp["rho_ps"]
-    OIDATA.alpha = tmp["alpha"]
-    OIDATA.beta = tmp["beta"]
-    OIDATA.eps1 = tmp["eps1"]
-    OIDATA.eps2 = tmp["eps2"]
-    OIDATA.epsilon = tmp["epsilon"]
-    OIDATA.mask3D = tmp["mask3D"]
-    OIDATA.xinit3D = tmp["xinit3D"]
-    OIDATA.Wvlt = tmp["Wvlt"]
-    OIDATA.dptype = tmp["dptype"]
-    OIDATA.dpprm = tmp["dpprm"]
-    OIDATA.baseNb = tmp["baseNb"]
-    OIDATA.orderedCluster = tmp["orderedCluster"]
-    OIDATA.norm = tmp["norm"]
-# PDATA
-    DegRd = 2.0 * pi / 360.0
-    RadAs = 3600.0 / DegRd
-    coef = OIDATA.FOV / RadAs
-
-    PDATA  = painterdatainit()
-    tmp = JLD.load(string("PDATA_",loadpath))
-    PDATA.eta = tmp["eta"]
-    # PDATA.plan = tmp["plan"]
-    PDATA.plan = planarray_par(OIDATA.U * coef, OIDATA.V * coef, OIDATA.nx, OIDATA.nw)
-    PDATA.F3D = tmp["F3D"]
-    PDATA.H = tmp["H"]
-    PDATA.M = tmp["M"]
-    PDATA.x = tmp["x"]
-    PDATA.w = tmp["w"]
-    PDATA.tau_s = tmp["tau_s"]
-    PDATA.tau_w = tmp["tau_w"]
-    PDATA.tau_v = tmp["tau_v"]
-    PDATA.tau_r = tmp["tau_r"]
-    PDATA.tau_xc = tmp["tau_xc"]
-    PDATA.tau_pwc = tmp["tau_pwc"]
-    PDATA.tau_xic = tmp["tau_xic"]
-    PDATA.Fx = tmp["Fx"]
-    PDATA.yc = tmp["yc"]
-    PDATA.y_v2 = tmp["y_v2"]
-    PDATA.y_phi = tmp["y_phi"]
-    PDATA.crit1 = tmp["crit1"]
-    PDATA.crit2 = tmp["crit2"]
-    PDATA.ind = tmp["ind"]
-    PDATA.CountPlot = tmp["CountPlot"]
-    PDATA.count = tmp["count"]
-    PDATA.z = tmp["z"]
-    PDATA.v = tmp["v"]
-    PDATA.r = tmp["r"]
     return PDATA, OIDATA
 end
+
 
 # ################################################################
 # Added by M. Vannier, 10 Apr. 2015, modified by J. Kluska, may 2015
@@ -187,7 +87,7 @@ function painterfitsexport(savepath::String, PDATA::PAINTER_Data, OIDATA::PAINTE
     write_wvl_ext =  !all( ( diff(w) .< mean(diff(w) * (1.0 + tol)) ) & ( diff(w) .> mean(diff(w)* (1.0 - tol) )) ) | (forceWvlExt)
 
     f = FITS(savepath, "w")
-    write(f, sdata(PDATA.x)) # sdata : SharedArray -> Array
+    write(f, Array(PDATA.x))
 
     # to be added in main header:
     fits = f.fitsfile
@@ -201,9 +101,7 @@ function painterfitsexport(savepath::String, PDATA::PAINTER_Data, OIDATA::PAINTE
                 [ "CRVAL2", 0, "Y minimum (rad): unknown"],
                 [ "CRVAL3", minimum(w), "wavelength minimum (m)"]];
     for i in 1:3:size(in_header)[1]
-        # print(bytestring(in_header[i]), " ", float(in_header[i + 1]), " ", bytestring(in_header[i + 2]), "\n")
-        fits_write_key(fits, bytestring(in_header[i]), float(in_header[i + 1]), bytestring(in_header[i + 2]))
-        # ! Warning comes from  float argument, which should be accepted by fits_write_key method ?!
+        fits_write_key(fits, string(in_header[i]), float(in_header[i + 1]), string(in_header[i + 2]))
     end
 
     # make specific wavelength extension :
@@ -231,21 +129,10 @@ close(f)
     	fits_write_col(fits::FITSFile, 1::Integer, i::Integer, 1::Integer, [info_values[1]])
     	fits_write_col(fits::FITSFile, 2::Integer, i::Integer, 1::Integer, [info_values[2]])
     	fits_write_col(fits::FITSFile, 3::Integer, i::Integer, 1::Integer, [info_values[3]])
-
-    	#fits_write_col(fits::FITSFile, 4::Integer, 1::Integer, 1::Integer, [PDATA.crit1])
-    	#fits_write_col(fits::FITSFile, 5::Integer, 1::Integer, 1::Integer, [PDATA.crit2])
     end
     fits_write_col(fits::FITSFile, 4::Integer, 1::Integer, 1::Integer, [PDATA.crit1])
     fits_write_col(fits::FITSFile, 5::Integer, 1::Integer, 1::Integer, [PDATA.crit2])
-    #JKL END
 
-
-    #  for i in 1:size(info_values)[1]
-    #	print(i)
-    #    fits_write_col(fits::FITSFile, i::Integer, 1::Integer, 1::Integer, [info_values[i]])
-    #  end
-
-    # ADDING THE VISIBILITIES IN THE FITS FILE (JKL)
     coldefs2 = [ ("U", "2D", ""), # OIDATA.U
                 ("V", "2D", ""), # OIDATA.V
                 ("VisRe", "2D", ""), # PDATA.Fx.re
@@ -263,3 +150,4 @@ close(f)
 
 close(f)
 end
+

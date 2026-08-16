@@ -1,5 +1,6 @@
 ###################################################################################
 # Antony Schutz 2015, ANR - POLCA - 2016
+# updated Antony Schutz 2026
 ###################################################################################
 ## Data Type
 ###################################################################################
@@ -11,7 +12,7 @@
 ###################################################################################
 # Initialise structure with nothing
 ###################################################################################
-type PAINTER_Input
+mutable struct PAINTER_Input
     PlotFct::Function               # user defined plot function
     Folder::String             # Folder of OIFITS/FITS Files
     FilesName::Array{String}   # name of the files present in Folder
@@ -53,17 +54,18 @@ type PAINTER_Input
     DP::Array{Float64}              # Matrix of Differential phases
     DPerr::Array{Float64}           # Matrix of Differential phases error
     isDP::Int                       # To know if there is DP in data
-    dptype::String             # way to construct diff phases
+    dptype::String                  # way to construct diff phases
     dpprm::Int                      # horizon for sliding dp or index of reference
     baseNb::Dict
     orderedCluster::Dict
     flux::Array
     norm::Real
+    gpu::Any                        # GPU hardware acceleration option (false, true, "auto", :cuda, :metal, :rocm)
     # Kbefore::Dict
 end
 # Structure containing all data which are modified during admm
 # PDATA::PAINTER_Data
-type PAINTER_Data
+mutable struct PAINTER_Data
     eta::Real
     plan::Array
     F3D::Array
@@ -94,15 +96,16 @@ type PAINTER_Data
 end
 
 function painterinputinit()
-    return PAINTER_Input( painterplotfct, "", [], [], [], [], [], [], []
-                         , [], Dict{}(), Dict{}(), [], 0., 0., 0., 0., 0., 0., 0., 0.
-                         , 0., 0.
-                         , 0., 0., 0., 0., 0., 0., 0., 0., [], [], []
-                         , [], [], [], [], 0, "", 0, Dict{}(), Dict{}(),[],0) # [],Dict{}())
+    return PAINTER_Input( painterplotfct, "", String[], Int[], Int[], Float64[], Float64[], Float64[], Float64[]
+                         , Float64[], Dict(), Dict(), Int[], 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0
+                         , 0.0, 0.0
+                         , 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, [], [], []
+                         , Float64[], Float64[], Float64[], Float64[], 0, "", 0, Dict(), Dict(),[],0.0, false)
 end
 function painterdatainit()
 
-  return PAINTER_Data(0., [], [], Dict{}(), [], [], [], [], [], []
+  return PAINTER_Data(0.0, [], [], Dict(), [], [], [], [], [], []
                       , [], [], [], [], [], [], [], [], [], []
                       , [], Float64[], Float64[], 0, 0, 1)
 end
+

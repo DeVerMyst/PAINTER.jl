@@ -1,6 +1,15 @@
   ###################################################################################
   # Antony Schutz 2015, ANR - POLCA - 2016
+  # updated Antony Schutz 2026
   ###################################################################################
+  # GPU / CPU Transfer Utilities Fallbacks
+  to_gpu(A::Array) = A
+  to_cpu(A::Array) = A
+  to_gpu_pdata(PDATA::PAINTER_Data) = PDATA
+  to_cpu_pdata(PDATA::PAINTER_Data) = PDATA
+
+
+
   # REF
   ###################################################################################
   # [0] PAINTER
@@ -26,11 +35,12 @@
   # Object Estimation - Orthognal matrix - wavelet
   # ---------------------------------------------------------------------------------
   # function estimx_par{Tw<:WT.OrthoWaveletClass}(x::SharedArray{Float64,3},Fx::SharedArray{Complex{Float64},2},
-  function estimx_par{Tw<:WT.OrthoWaveletClass}(
+  function estimx_par(
     rho_y::Float64,rho_spat::Float64,rho_spec::Float64,rho_ps::Float64,eta::Float64,
     yc::Array{Complex{Float64},2},z::Array{Float64,4},v::Array{Float64,3},w::Array{Float64,3},
     tau_xc::Array{Complex{Float64},2},tau_s::Array{Float64,4},tau_v::Array{Float64,3},tau_w::Array{Float64,3},
-    nb::Int,nw::Int,nx::Int,NWvlt::Int,plan::Array{Any,1},Wvlt::Array{Tw,1},M::Array{Any,1})
+    nb::Int,nw::Int,nx::Int,NWvlt::Int,plan::Vector,Wvlt::Vector{Tw},M::Vector) where {Tw<:WT.OrthoWaveletClass}
+
   # Estimate the constrained, regularized 3D images from complexe visibilities
   # step IV of PAINTER [0,1]
   #
@@ -48,23 +58,26 @@
     matv = 0
     matw = 0
   # parallel sum of wavelet basis
-    wvd = SharedArray( Float64, (nx,nx,nw,NWvlt))
-    @sync @parallel for ind in 1:nw*NWvlt
-        n,b = ind2sub((nw,NWvlt),ind)
+    wvd = SharedArray{Float64}((nx,nx,nw,NWvlt))
+    @sync @distributed for ind in 1:nw*NWvlt
+        n, b = Tuple(CartesianIndices((nw, NWvlt))[ind])
         wvd[:,:,n,b] = idwt(matz[:, :, n, b] , wavelet(Wvlt[b]) )
     end
     matz = 0
-    wvd = sum(wvd,4)
+    wvd_sum = dropdims(sum(wvd, dims=4), dims=4)
   # parallel image reconstruction
-    x = SharedArray( Float64, (nx,nx,nw))
-    Fx = SharedArray( Complex{Float64}, (nb, nw))
-    @sync @parallel for n in 1:nw
-        xtmp = (nfft_adjoint(plan[n], maty[:, n]) / nx) + Reg[:, :, n] + wvd[:, :, n] #+ wvd[n]
-        xfst = nfft_adjoint(plan[n], M[n] * (nfft(plan[n], xtmp) / nx)) / nx
+    x = SharedArray{Float64}((nx,nx,nw))
+    Fx = SharedArray{ComplexF64}((nb, nw))
+
+    @sync @distributed for n in 1:nw
+        xtmp = ((plan[n]' * maty[:, n]) / nx) + Reg[:, :, n] + wvd_sum[:, :, n] #+ wvd[n]
+
+        xfst = (plan[n]' * (M[n] * ((plan[n] * xtmp) / nx))) / nx
         xtmp = (xtmp - (rho_y / eta) * xfst) / eta
         x[:,:,n] = real(xtmp)
-        Fx[:,n]  = nfft(plan[n], xtmp) / nx
+        Fx[:,n]  = (plan[n] * xtmp) / nx
     end
+
     return x, Fx
   end
   ###################################################################################
@@ -86,18 +99,18 @@
   #
   # Equation 58-59 of PAINTER
   function proxv2!(y_v2::Array,P::Array,W::Array,rho_y::Real,alpha::Real,nb::Int,nw::Int)
-    mod_y = convert(SharedArray,abs(y_v2))
-    ang_y = angle(y_v2)
+    mod_y = SharedArray(abs.(y_v2))
+    ang_y = angle.(y_v2)
     tmp1 = W.*rho_y /(4 * alpha)
     tmp2 = alpha ./ W
-    @sync @parallel for z in 1:nb*nw
-        m,n = ind2sub((nb,nw),z)
-        sol = max(0., paintercubicroots( tmp1[m,n] - P[m,n], tmp1[m,n] .* mod_y[m,n]))
-        cst = tmp2[m,n] .* (P[m,n] - sol.^2).^2 + .5 .* rho_y * (sol - mod_y[m,n] ).^2
+    @sync @distributed for z in 1:nb*nw
+        m, n = Tuple(CartesianIndices((nb, nw))[z])
+        sol = max.(0.0, paintercubicroots( tmp1[m,n] - P[m,n], tmp1[m,n] .* mod_y[m,n]))
+        cst = tmp2[m,n] .* (P[m,n] .- sol.^2).^2 .+ 0.5 .* rho_y .* (sol .- mod_y[m,n] ).^2
         (a,b) = findmin(cst)
         mod_y[m,n] = sol[b]
     end
-    y_v2[:] = mod_y .* exp(im .* ang_y)
+    y_v2 .= mod_y .* exp.(im .* ang_y)
   end
   # ---------------------------------------------------------------------------------
   # ----- Cardano's formula
@@ -165,25 +178,27 @@
   # H: Phases difference to Phases matrix (function Ph2PhDiff)
   # OPTOPT: structure of OptimPack vmlm option, see optimpack
     y_t = vec(y_phi)
-    gam_t = abs(y_t)
-    phi_t = angle(y_t)
-    phi_0 = angle(y_t)
+    gam_t = abs.(y_t)
+    phi_t = angle.(y_t)
+    phi_0 = angle.(y_t)
 
-    function cost!{T<:Real}(x_phi::Array{T,1}, g_phi::Array{T,1})
-        return costgradphi!(x_phi, g_phi, gam_t, phi_t, y_t, Xi, K, beta, rho_y, H)
+    function cost!(x_phi, g_phi)
+        return costgradphi!(x_phi, g_phi, gam_t, phi_t, y_t, Xi, K, beta, rho_y, H)
     end
 
-    phi = OptimPack.vmlm(cost!, phi_0, memsize, verb = vt
-                        , grtol = grt, gatol = gat, maxeval = mxvl
-                        , maxiter = mxtr, stpmin = stpmn, stpmax = stpmx
-                        , scaling = scl, lnsrch = ls)
+    phi = OptimPackNextGen.vmlmb(cost!, phi_0, mem = memsize, verb = vt
+                        , gtol = (gat, grt), maxeval = mxvl, maxiter = mxtr
+                        , lnsrch = ls)
+
+
+
 
     if phi!=nothing
         Ek = phi_t - phi
-        gam = max(0.0, gam_t .* cos(Ek))
-        y_phi[:] = reshape(gam .* exp(im * phi), nb, nw)
+        gam = max.(0.0, gam_t .* cos.(Ek))
+        y_phi .= reshape(gam .* exp.(im .* phi), nb, nw)
     else
-        y_phi[:] = reshape(gam_t .* exp(im * phi_t), nb, nw)
+        y_phi .= reshape(gam_t .* exp.(im .* phi_t), nb, nw)
     end
   end
 
@@ -200,15 +215,16 @@
   # (Global Cost) = alpha * (cost of V2) + Beta * (Cost of Phases diffrence)
   # H: Phases difference to Phases matrix (function Ph2PhDiff)
     Ek = phi_t - x_phi
-    gam = max(0.0, gam_t .* cos(Ek))
+    gam = max.(0.0, gam_t .* cos.(Ek))
     dphi = H * x_phi - Xi;
-    yest = gam .* exp(im * x_phi)
-    w1 = -sum(K .* cos(dphi))
-    w2 = sum(abs(yest - y_t).^2)
-    g_phi[:]= beta .* H' * (sin(dphi) .* K) - rho_y .* gam .* gam_t .* sin(Ek)
+    yest = gam .* exp.(im .* x_phi)
+    w1 = -sum(K .* cos.(dphi))
+    w2 = sum(abs2.(yest - y_t))
+    g_phi .= beta .* H' * (sin.(dphi) .* K) - rho_y .* gam .* gam_t .* sin.(Ek)
     f = ((beta * w1) + (rho_y * w2)) / 2
     return f
   end
+
   ###################################################################################
   # MAIN ADMM LOOP
   ###################################################################################
@@ -219,44 +235,45 @@
   # end
   # for information about parameters read PAINTER [1] and admm [2]
   function painteradmm(PDATA::PAINTER_Data,OIDATA::PAINTER_Input,nbitermax::Int,aff::Bool)
-    const nx = OIDATA.nx
-    const nb = OIDATA.nb
-    const nw = OIDATA.nw
-    const wvl = OIDATA.wvl
-    const lambda_spat = OIDATA.lambda_spat
-    const lambda_spec = OIDATA.lambda_spec
-    const lambda_L1 = OIDATA.lambda_L1
-    const epsilon = OIDATA.epsilon
-    const rho_y = OIDATA.rho_y
+    nx = OIDATA.nx
+    nb = OIDATA.nb
+    nw = OIDATA.nw
+    wvl = OIDATA.wvl
+    lambda_spat = OIDATA.lambda_spat
+    lambda_spec = OIDATA.lambda_spec
+    lambda_L1 = OIDATA.lambda_L1
+    epsilon = OIDATA.epsilon
+    rho_y = OIDATA.rho_y
 
-    const rho_y_gamma = OIDATA.rho_y_gamma
-    const rho_y_xi = OIDATA.rho_y_xi
+    rho_y_gamma = OIDATA.rho_y_gamma
+    rho_y_xi = OIDATA.rho_y_xi
 
-    const rho_spat = OIDATA.rho_spat
-    const rho_spec = OIDATA.rho_spec
-    const rho_ps = OIDATA.rho_ps
-    const alpha = OIDATA.alpha
-    const beta = OIDATA.beta
-    const eps1 = OIDATA.eps1
-    const eps2 = OIDATA.eps2
-    const Wvlt = OIDATA.Wvlt
-    const mask3D = OIDATA.mask3D
-    const P = OIDATA.P
-    const W = OIDATA.W
-    const Xi = OIDATA.Xi
-    const K = OIDATA.K
-    const eta = PDATA.eta
-    const plan = PDATA.plan
-    const F3D = PDATA.F3D
-    const M = PDATA.M
-    const NWvlt = length(Wvlt)
-    const H = PDATA.H
-    const baseNb = OIDATA.baseNb
-    const Nt3indep = length(OIDATA.baseNb)
-    yphidict = SharedArray( Complex128, (nb,nw) )
-    Spcdct = convert( SharedArray, zeros( nx, nx, nw))
-    vHt = convert( SharedArray, zeros(nx, nx, nw))
-    Hx = convert( SharedArray, zeros( nx, nx, nw, NWvlt))
+    rho_spat = OIDATA.rho_spat
+    rho_spec = OIDATA.rho_spec
+    rho_ps = OIDATA.rho_ps
+    alpha = OIDATA.alpha
+    beta = OIDATA.beta
+    eps1 = OIDATA.eps1
+    eps2 = OIDATA.eps2
+    Wvlt = OIDATA.Wvlt
+    mask3D = OIDATA.mask3D
+    P = OIDATA.P
+    W = OIDATA.W
+    Xi = OIDATA.Xi
+    K = OIDATA.K
+    eta = PDATA.eta
+    plan = PDATA.plan
+    F3D = PDATA.F3D
+    M = PDATA.M
+    NWvlt = length(Wvlt)
+    H = PDATA.H
+    baseNb = OIDATA.baseNb
+    Nt3indep = length(OIDATA.baseNb)
+    yphidict = SharedArray{ComplexF64}((nb,nw))
+    Spcdct = SharedArray(zeros(nx, nx, nw))
+    vHt = SharedArray(zeros(nx, nx, nw))
+    Hx = SharedArray(zeros(nx, nx, nw, NWvlt))
+
 
   # ----------------------------------
   # Check if Pyplot is used to graphics
@@ -290,10 +307,13 @@
     println("-----------------------------------------")
     println("| time |   primal   |    dual    |  It  |")
     println("-----------------------------------------")
+    if OIDATA.gpu !== false
+        PDATA = to_gpu_pdata(PDATA)
+    end
     loop = true
     TiMe = zeros(nbitermax)
     while loop
-        tic()
+        t0 = time()
         PDATA.ind += 1
 
   # update of yc from V2
@@ -302,9 +322,9 @@
 
   # update of yc from phases difference
         y_phidat = PDATA.yc + PDATA.tau_xic / rho_y_xi
-        @sync @parallel for n in 1:Nt3indep
-            yphidict[baseNb[n],:] = proxphase(y_phidat[baseNb[n],:], Xi[n], K[n]
-                     , rho_y_xi, beta, length( baseNb[n] ), nw, H[n] )
+        @sync @distributed for n in 1:Nt3indep
+            yphidict[baseNb[n],:] = proxphase(y_phidat[baseNb[n],:], Xi[n], K[n]
+                     , rho_y_xi, beta, length( baseNb[n] ), nw, H[n] )
         end
         PDATA.y_phi = yphidict
         y_phidat = 0
@@ -323,43 +343,39 @@
   # update of auxiliary variables
         if rho_spat >0
             tmpx = copy(PDATA.x)
-            @sync @parallel for ind in 1:nw*NWvlt
-                n,b = ind2sub((nw,NWvlt),ind)
+            @sync @distributed for ind in 1:nw*NWvlt
+                n, b = Tuple(CartesianIndices((nw, NWvlt))[ind])
                 Hx[:, :, n, b] = dwt(tmpx[:, :, n], wavelet(Wvlt[b]))
             end
             tmpx = 0
   # update of z
             PDATA.z = Hx + (PDATA.tau_s / rho_spat)
-            PDATA.z = max(1 - ((lambda_spat / rho_spat) ./ abs(PDATA.z)), 0.) .* PDATA.z
-
-            # for n in 1:OIDATA.nw
-            #     PDATA.z[:,:,n,:] = max(1 - ((flux_cube[n].*lambda_spat / rho_spat) ./ abs(PDATA.z[:,:,n,:])), 0.) .* PDATA.z[:,:,n,:]
-            # end
+            PDATA.z = max.(1 .- ((lambda_spat / rho_spat) ./ abs.(PDATA.z)), 0.0) .* PDATA.z
         end
   # update of v
         if rho_spec >0
             tmp = permutedims(rho_spec * PDATA.r - PDATA.tau_r, [3, 1, 2])
-            @sync @parallel for ind in 1:nx*nx
-                m,n = ind2sub((nx,nx),ind)
+            @sync @distributed for ind in 1:nx*nx
+                m, n = Tuple(CartesianIndices((nx, nx))[ind])
                 Spcdct[m, n, :]= idct(tmp[:, m, n] )
             end
             tmp = 0
 
             PDATA.v = ( Spcdct + (rho_spec * PDATA.x) + PDATA.tau_v) / (2 * rho_spec)
             vecv = permutedims(PDATA.v, [3, 1, 2])
-            @sync @parallel for ind in 1:nx*nx
-                m,n = ind2sub((nx,nx),ind)
+            @sync @distributed for ind in 1:nx*nx
+                m, n = Tuple(CartesianIndices((nx, nx))[ind])
                 vHt[m, n, :] = dct(vecv[:, m, n] )
             end
             vecv = 0
   # update of r
             PDATA.r = vHt + PDATA.tau_r / rho_spec
-            PDATA.r = max(1 - (lambda_spec / rho_spec) ./ abs(PDATA.r), 0) .* PDATA.r
+            PDATA.r = max.(1 .- (lambda_spec / rho_spec) ./ abs.(PDATA.r), 0.0) .* PDATA.r
         end
   # update of w
         if rho_ps>0
             u = PDATA.x + PDATA.tau_w ./ rho_ps
-            PDATA.w = max(max(0.0,u) .* mask3D - lambda_L1, 0)
+            PDATA.w = max.(max.(0.0,u) .* mask3D .- lambda_L1, 0.0)
             # for n in 1:OIDATA.nw
             #     PDATA.w[:,:,n] = max(max(0.0,u[:,:,n]) .* mask3D[:,:,n] - flux_cube[n].*lambda_L1, 0)
             # end
@@ -391,8 +407,10 @@
         if (PDATA.ind >= nbitermax)||( (n1 < eps1)&&(n2 < eps2) )
             loop = false
         end
-        @printf("| %02.02f | %02.04e | %02.04e | %04d |\n",toq(), PDATA.crit1[PDATA.ind], PDATA.crit2[PDATA.ind], PDATA.ind)
+        t_iter = time() - t0
+        @printf("| %02.02f | %02.04e | %02.04e | %04d |\n", t_iter, PDATA.crit1[PDATA.ind], PDATA.crit2[PDATA.ind], PDATA.ind)
     end
+
     PDATA.x = copy(PDATA.x)
     PDATA.Fx = copy(PDATA.Fx)
     PDATA.y_v2 = copy(PDATA.y_v2)
@@ -409,7 +427,7 @@
                  dptype = "all", dpprm = 0, rho_y_gamma = 10., rho_y_xi = 10.,
                  Wvlt  = [WT.db1, WT.db2, WT.db3, WT.db4, WT.db5, WT.db6, WT.db7, WT.db8, WT.haar],
                  eps1 = 1e-6, eps2 = 1e-6, FOV = 4e-2, mask3D = [], xinit3D = [], indfile = [], indwvl = [],
-                 PlotFct = painterplotfct, aff = false, CountPlot = 10, admm = true, flux = 0, autoinit="true")
+                 PlotFct = painterplotfct, aff = false, CountPlot = 10, admm = true, flux = 0, autoinit="true", gpu = false)
   # Check if mandatory package are installed
     checkPack()
   # PAINTER Data Type Creation
@@ -419,7 +437,7 @@
     OIDATA = painterinit(OIDATA, Folder, nx, lambda_spat, lambda_spec, lambda_L1, 
                          epsilon, rho_y, rho_y_gamma, rho_y_xi, rho_spat, rho_spec, rho_ps, alpha, beta,
                          eps1, eps2, FOV, mask3D, xinit3D, Wvlt,  
-                         dptype, dpprm, indwvl, PlotFct)
+                         dptype, dpprm, indwvl, PlotFct; gpu=gpu)
 
   # OIFITS-FITS Data Read
     println("")
