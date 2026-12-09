@@ -1,0 +1,74 @@
+name: Docs
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - 'docs/**'
+      - 'src/**'
+      - 'Project.toml'
+      - 'Manifest.toml'
+      - '.github/workflows/Docs.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'src/**'
+      - 'Project.toml'
+      - 'Manifest.toml'
+      - '.github/workflows/Docs.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Build & Deploy Documentation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    env:
+      GKSwstype: "100"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Julia
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.10'
+          arch: x64
+
+      - name: Cache Julia packages and artifacts
+        uses: julia-actions/cache@v2
+
+      - name: Instantiate project and docs environments
+        run: |
+          julia --project=. -e '
+            using Pkg
+            Pkg.instantiate()
+            Pkg.precompile()
+          '
+          julia --project=docs -e '
+            using Pkg
+            Pkg.instantiate()
+            Pkg.precompile()
+          '
+
+      - name: Build and deploy docs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: julia --project=docs docs/make.jl
+
+      - name: Upload built HTML docs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentation-html
+          path: docs/build
+          if-no-files-found: warn

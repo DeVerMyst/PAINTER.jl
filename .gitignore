@@ -3,4 +3,6 @@
 *.jl.mem
 lcov.info
 coverage.json
+docs/build/
+docs/Manifest.toml
 .DS_Store
