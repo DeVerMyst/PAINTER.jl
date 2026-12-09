@@ -70,84 +70,53 @@ end
 # ################################################################
 
 function painterfitsexport(savepath::String, PDATA::PAINTER_Data, OIDATA::PAINTER_Input; forceWvlExt = false)
-    #  savepath : path + name of ouput file, including ".fits" extension
-    # OIDATA :  structure which contains all OIFITS information and user defined parameters.
-    # PDATA :  structure which contains output results and diagnostics
-    # optional : forceWvlExt (default = false) : boolean to force the writing of a specific "WAVELENGTH" extension.
+    # savepath : path + name of output file, including ".fits" extension
+    # OIDATA : structure which contains all OIFITS information and user defined parameters.
+    # PDATA : structure which contains output results and diagnostics
+    # optional : forceWvlExt (default = false) : boolean to force the writing of a specific "WAVELENGTHS" extension.
     #            If "false", that extension is produced only if wavelengths have irregular spacing (within 1% precision).
-    # EX:
-    #  painterfitsexport("~/my_PAINTER/my_file.fits", PDATA, OIDATA)
-    #  painterfitsexport("~/my_PAINTER/my_file.fits", PDATA, OIDATA; forceWvlExt = true)
+    tol = 0.01
+    w = vec(Float64.(OIDATA.wvl))
+    dw = length(w) > 1 ? diff(w) : [0.0]
+    mdw = mean(dw)
+    write_wvl_ext = forceWvlExt || (length(w) > 1 && !all((dw .< mdw * (1.0 + tol)) .& (dw .> mdw * (1.0 - tol))))
 
-    # test: write specific wavelength extension or not ?
-    # Yes if irregular spacing between wvl or if forceWvlExt = true
-    # otherwise: only specify the first wvl and increment in main header
-    tol = 0.01    # tolerance = +- 1% on diff(wavelength):
-    w = OIDATA.wvl
-    write_wvl_ext =  !all( ( diff(w) .< mean(diff(w) * (1.0 + tol)) ) & ( diff(w) .> mean(diff(w)* (1.0 - tol) )) ) | (forceWvlExt)
+    header = FITSHeader(
+        ["CRPIX1", "CRPIX2", "CRPIX3", "CDELT1", "CDELT2", "CDELT3", "CRVAL1", "CRVAL2", "CRVAL3"],
+        [1.0, 1.0, 1.0, float(OIDATA.FOV / OIDATA.nx), float(OIDATA.FOV / OIDATA.nx), float(mdw), 0.0, 0.0, float(minimum(w))],
+        ["X ref pixel (R.A.)", "Y ref pixel (dec)", "wavelength ref pixel (R.A.)",
+         "X increment (rad)", "Y increment (rad)", "wavelength increment (m)",
+         "X minimum (rad): unknown", "Y minimum (rad): unknown", "wavelength minimum (m)"]
+    )
 
-    f = FITS(savepath, "w")
-    write(f, Array(PDATA.x))
+    FITS(savepath, "w") do f
+        write(f, Array(PDATA.x); header=header)
 
-    # to be added in main header:
-    fits = f.fitsfile
-    in_header = [ [ "CRPIX1", 1, "X ref pixel (R.A.)"],
-                [ "CRPIX2", 1, "Y ref pixel (dec)"],
-                [ "CRPIX3", 1, "wavelength ref pixel (R.A.)"],
-                [ "CDELT1", OIDATA.FOV/OIDATA.nx, "X increment (rad)"],
-                [ "CDELT2", OIDATA.FOV/OIDATA.nx, "Y increment (rad)"],
-                [ "CDELT3", mean(diff(w)), "wavelength increment (m)"],
-                [ "CRVAL1", 0, "X minimum (rad): unknown"],
-                [ "CRVAL2", 0, "Y minimum (rad): unknown"],
-                [ "CRVAL3", minimum(w), "wavelength minimum (m)"]];
-    for i in 1:3:size(in_header)[1]
-        fits_write_key(fits, string(in_header[i]), float(in_header[i + 1]), string(in_header[i + 2]))
+        if write_wvl_ext
+            println(" ...Writing wavelength vector in WAVELENGTHS extension")
+            write(f, Dict("WAVELENGTH" => w); units=Dict("WAVELENGTH" => "m"), name="WAVELENGTHS")
+        end
+
+        ncrit = max(length(PDATA.crit1), 1)
+        crit1_vec = isempty(PDATA.crit1) ? [0.0] : Float64.(PDATA.crit1)
+        crit2_vec = isempty(PDATA.crit2) ? [0.0] : Float64.(PDATA.crit2)
+        write(f, Dict(
+            "mu_spat" => fill(float(OIDATA.lambda_spat), ncrit),
+            "mu_spec" => fill(float(OIDATA.lambda_spec), ncrit),
+            "epsilon" => fill(float(OIDATA.epsilon), ncrit),
+            "crit1"   => crit1_vec,
+            "crit2"   => crit2_vec,
+        ); name="INFO")
+
+        if !isempty(OIDATA.U) && !isempty(PDATA.Fx)
+            write(f, Dict(
+                "U"     => Matrix{Float64}(OIDATA.U'),
+                "V"     => Matrix{Float64}(OIDATA.V'),
+                "VisRe" => Matrix{Float64}(real.(PDATA.Fx')),
+                "VisIm" => Matrix{Float64}(imag.(PDATA.Fx')),
+                "Wave"  => repeat(w, 1, OIDATA.nb),
+            ); name="VIS")
+        end
     end
-
-    # make specific wavelength extension :
-    if (write_wvl_ext)
-      print(" ...Writing wavelength vector in main header")
-      coldefs = [("WAVELENGTH", "1D", "m")];
-      fits_create_binary_tbl(fits, size(w)[1], coldefs, "WAVELENGTHS")
-close(f)
-      fits_write_col(fits::FITSFile, Float64, 1::Integer, 1::Integer, 1::Integer, w)
-    end
-
-    # make "INFO" extension (actual content to be discussed)
-    coldefs = [ ("mu_spat", "1D", ""), # PDATA.lambda_spat
-                ("mu_spec", "1D", ""), # PDATA.lambda_spec
-                ("epsilon", "1D", ""), # PDATA.epsilon
-                ("crit1", "1D", ""),   # PDATA.crit1
-                ("crit2", "1D", "") ]; # PDATA.crit1
-    fits_create_binary_tbl(fits, 1, coldefs, "INFO")
-
-    # vector of scalar values for successive columns of "INFO". Should match the description in coldefs
-    info_values = [OIDATA.lambda_spat, OIDATA.lambda_spec, OIDATA.epsilon, PDATA.crit1, PDATA.crit2]
-
-    #JKL PART
-    for i in 1:size(PDATA.crit1)[1]
-    	fits_write_col(fits::FITSFile, 1::Integer, i::Integer, 1::Integer, [info_values[1]])
-    	fits_write_col(fits::FITSFile, 2::Integer, i::Integer, 1::Integer, [info_values[2]])
-    	fits_write_col(fits::FITSFile, 3::Integer, i::Integer, 1::Integer, [info_values[3]])
-    end
-    fits_write_col(fits::FITSFile, 4::Integer, 1::Integer, 1::Integer, [PDATA.crit1])
-    fits_write_col(fits::FITSFile, 5::Integer, 1::Integer, 1::Integer, [PDATA.crit2])
-
-    coldefs2 = [ ("U", "2D", ""), # OIDATA.U
-                ("V", "2D", ""), # OIDATA.V
-                ("VisRe", "2D", ""), # PDATA.Fx.re
-                ("VisIm", "2D", ""), # PDATA.Fx.im
-		("Wave","2D", "")];   # OIDATA.wvl
-    fits_create_binary_tbl(fits, 1, coldefs2, "VIS")
-
-    for i = 1:OIDATA.nb
-	    fits_write_col(fits::FITSFile, 1::Integer, i::Integer, 1::Integer, [OIDATA.U[i,:]])
-	    fits_write_col(fits::FITSFile, 2::Integer, i::Integer, 1::Integer, [OIDATA.V[i,:]])
-	    fits_write_col(fits::FITSFile, 3::Integer, i::Integer, 1::Integer, [real(PDATA.Fx[i,:])])
-	    fits_write_col(fits::FITSFile, 4::Integer, i::Integer, 1::Integer, [imag(PDATA.Fx[i,:])])
-	    fits_write_col(fits::FITSFile, 5::Integer, i::Integer, 1::Integer, [OIDATA.wvl])
-    end
-
-close(f)
 end
 

@@ -117,8 +117,8 @@ function checkinit(xinit::Array,nb::Int,nx::Int,nw::Int,plan::Array)
 
         elseif size(xinit,1) == nb * nw
             println("Input is vectorized Colored complexe visibilities (warm start will be less good)")
-            xinit = zeros(nx, nx, nw)
             yc = reshape(xinit, nb, nw) .+ im * 0.0
+            xinit = zeros(nx, nx, nw)
         end
 
     elseif ndims(xinit) == 2
@@ -136,8 +136,8 @@ function checkinit(xinit::Array,nb::Int,nx::Int,nw::Int,plan::Array)
 
         elseif (size(xinit, 1) == nb)&&(size(xinit, 2) == nw)
             println("Input is Colored complexe visibilities  (warm start will be less good)")
+            yc = xinit .+ im * 0.0
             xinit = zeros(nx, nx, nw)
-            yc = xinit + im * 0.
         end
 
     elseif ndims(xinit) == 3
@@ -154,7 +154,9 @@ function checkinit(xinit::Array,nb::Int,nx::Int,nw::Int,plan::Array)
 end
 function checkinit(xinit::String,nb::Int,nx::Int,nw::Int,plan::Array)
 # method 2 read initial estimate from fits and use method
-    xfits = read(FITS(xinit))
+    xfits = FITS(xinit) do f
+        read(f[1])
+    end
     return checkinit(xfits, nb, nx, nw, plan)
 end
 ###################################################################################
@@ -354,8 +356,9 @@ function painterinit(OIDATA::PAINTER_Input,Folder,nx,lambda_spat,lambda_spec,lam
 
     if typeof(mask3D) == String
         mask3dprint = "3D Mask Initialization from fits file: $mask3D"
-        f = FITS(mask3D)
-        mask3D = read(f[1])
+        mask3D = FITS(mask3D) do f
+            read(f[1])
+        end
 
     elseif typeof(mask3D) == Array{Float64, 2}
         Sz = size(mask3D)
@@ -373,8 +376,9 @@ function painterinit(OIDATA::PAINTER_Input,Folder,nx,lambda_spat,lambda_spec,lam
 
     if typeof(xinit3D) == String
         xinit3dprint = "3D Init Initialization from fits file: $xinit3D"
-        f = FITS(xinit3D)
-        xinit3D = read(f[1])
+        xinit3D = FITS(xinit3D) do f
+            read(f[1])
+        end
 
     elseif typeof(xinit3D) == Array{Float64, 2}
         Sx = size(xinit3D)
@@ -420,8 +424,8 @@ function painterinit(OIDATA::PAINTER_Input,Folder,nx,lambda_spat,lambda_spec,lam
         println(Folder)
     end
 
-    if (typeof(Folder) == String)||(typeof(Folder) == UTF8String)
-        cpath = Folder
+    if Folder isa AbstractString
+        cpath = String(Folder)
 
     else
         error("data path is not correct")

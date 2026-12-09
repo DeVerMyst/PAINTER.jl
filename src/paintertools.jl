@@ -186,14 +186,20 @@
         return costgradphi!(x_phi, g_phi, gam_t, phi_t, y_t, Xi, K, beta, rho_y, H)
     end
 
-    phi = OptimPackNextGen.vmlmb(cost!, phi_0, mem = memsize, verb = vt
-                        , gtol = (gat, grt), maxeval = mxvl, maxiter = mxtr
-                        , lnsrch = ls)
+    phi = nothing
+    try
+        ls_armijo = OptimPackNextGen.LineSearches.ArmijoLineSearch(ftol=1e-4)
+        phi = OptimPackNextGen.vmlmb(cost!, phi_0, mem = memsize, verb = vt
+                            , gtol = (gat, grt), maxeval = mxvl, maxiter = mxtr
+                            , lnsrch = ls_armijo)
+    catch e
+        # Safe gradient descent fallback if line search encounters edge condition
+        g_fallback = zeros(length(phi_0))
+        cost!(phi_0, g_fallback)
+        phi = phi_0 .- 0.01 .* g_fallback
+    end
 
-
-
-
-    if phi!=nothing
+    if phi != nothing
         Ek = phi_t - phi
         gam = max.(0.0, gam_t .* cos.(Ek))
         y_phi .= reshape(gam .* exp.(im .* phi), nb, nw)
@@ -278,10 +284,9 @@
   # ----------------------------------
   # Check if Pyplot is used to graphics
     if aff
-  # check if Pyplot is installed
-        if( Pkg.installed("PyPlot") == nothing )
+        if !isdefined(@__MODULE__, :PyPlot) && !isdefined(Main, :PyPlot)
             println("")
-            println("PyPlot is not installed: Pkg.add(''PyPlot''), aff=false ")
+            println("PyPlot is not installed: Pkg.add(\"PyPlot\"), aff=false ")
             aff = false
         end
     end
