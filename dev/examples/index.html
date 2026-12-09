@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Examples &amp; Demos · PAINTER.jl</title><meta name="title" content="Examples &amp; Demos · PAINTER.jl"/><meta property="og:title" content="Examples &amp; Demos · PAINTER.jl"/><meta property="twitter:title" content="Examples &amp; Demos · PAINTER.jl"/><meta name="description" content="Documentation for PAINTER.jl."/><meta property="og:description" content="Documentation for PAINTER.jl."/><meta property="twitter:description" content="Documentation for PAINTER.jl."/><meta property="og:url" content="https://DeVerMyst.github.io/PAINTER.jl/stable/examples/"/><meta property="twitter:url" content="https://DeVerMyst.github.io/PAINTER.jl/stable/examples/"/><link rel="canonical" href="https://DeVerMyst.github.io/PAINTER.jl/stable/examples/"/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../">PAINTER.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li><a class="tocitem" href="../installation/">Getting Started</a></li><li><a class="tocitem" href="../functions/">Functions</a></li><li><a class="tocitem" href="../variables/">Variables &amp; Structures</a></li><li class="is-active"><a class="tocitem" href>Examples &amp; Demos</a><ul class="internal"><li><a class="tocitem" href="#Built-in-Demos"><span>Built-in Demos</span></a></li><li><a class="tocitem" href="#Custom-Single-Execution-(CPU)"><span>Custom Single Execution (CPU)</span></a></li><li><a class="tocitem" href="#GPU-Accelerated-Execution"><span>GPU-Accelerated Execution</span></a></li><li><a class="tocitem" href="#Warm-Start-and-State-Persistence"><span>Warm Start &amp; State Persistence</span></a></li><li><a class="tocitem" href="#User-Defined-Plot-Function"><span>User-Defined Plot Function</span></a></li></ul></li><li><a class="tocitem" href="../credits/">Credits &amp; References</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href>Examples &amp; Demos</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Examples &amp; Demos</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/DeVerMyst/PAINTER.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/DeVerMyst/PAINTER.jl/blob/master/docs/src/examples.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Examples-and-Demos"><a class="docs-heading-anchor" href="#Examples-and-Demos">Examples &amp; Demos</a><a id="Examples-and-Demos-1"></a><a class="docs-heading-anchor-permalink" href="#Examples-and-Demos" title="Permalink"></a></h1><h2 id="Built-in-Demos"><a class="docs-heading-anchor" href="#Built-in-Demos">Built-in Demos</a><a id="Built-in-Demos-1"></a><a class="docs-heading-anchor-permalink" href="#Built-in-Demos" title="Permalink"></a></h2><p><code>PAINTER.jl</code> includes ready-to-run demo scripts using pure-Julia <code>Plots.jl</code> visualization:</p><pre><code class="language-julia hljs">using PAINTER
+
+painterdemo()           # Default AMBER polychromatic demo with save/load and warm start
+painterdemo(&quot;bc04&quot;)     # Monochromatic Beauty Contest 2004 demo
+painterdemo(&quot;gravity&quot;)  # GRAVITY polychromatic demo (with local OIFITS fallback)
+painterdemo(&quot;matiss&quot;)   # MATISSE polychromatic demo (with local OIFITS fallback)</code></pre><h2 id="Custom-Single-Execution-(CPU)"><a class="docs-heading-anchor" href="#Custom-Single-Execution-(CPU)">Custom Single Execution (CPU)</a><a id="Custom-Single-Execution-(CPU)-1"></a><a class="docs-heading-anchor-permalink" href="#Custom-Single-Execution-(CPU)" title="Permalink"></a></h2><pre><code class="language-julia hljs">using PAINTER
+
+nx = 64
+mask3D = mask(nx, round(Int, nx / 2 - 3); choice = &quot;disk&quot;)
+
+OIDATA, PDATA = painter(
+    Folder = &quot;src/OIFITS&quot;,
+    FOV = 0.01,
+    indwvl = 1:30,
+    nx = nx,
+    eps1 = 1e-4,
+    eps2 = 1e-4,
+    rho_y = 10.0,
+    alpha = 1e4,
+    beta = 1e5,
+    rho_spat = 4.0,
+    rho_ps = 4.0,
+    lambda_spat = 1e-5,
+    rho_spec = 0.5,
+    lambda_spec = 1e-5,
+    dptype = &quot;sliding&quot;,
+    dpprm = 5,
+    mask3D = mask3D,
+    aff = true,       # Enable pure-Julia live Plots.jl visualization
+    nbitermax = 100,
+    gpu = false
+)</code></pre><h2 id="GPU-Accelerated-Execution"><a class="docs-heading-anchor" href="#GPU-Accelerated-Execution">GPU-Accelerated Execution</a><a id="GPU-Accelerated-Execution-1"></a><a class="docs-heading-anchor-permalink" href="#GPU-Accelerated-Execution" title="Permalink"></a></h2><pre><code class="language-julia hljs">using PAINTER
+using CUDA # Or Metal (Apple Silicon) / AMDGPU (AMD)
+
+OIDATA, PDATA = painter(
+    Folder = &quot;src/OIFITS&quot;,
+    nx = 64,
+    nbitermax = 400,
+    aff = false,
+    gpu = true
+)</code></pre><h2 id="Warm-Start-and-State-Persistence"><a class="docs-heading-anchor" href="#Warm-Start-and-State-Persistence">Warm Start &amp; State Persistence</a><a id="Warm-Start-and-State-Persistence-1"></a><a class="docs-heading-anchor-permalink" href="#Warm-Start-and-State-Persistence" title="Permalink"></a></h2><p><code>PDATA</code> stores all auxiliary ADMM variables and Lagrange multipliers, allowing you to save, reload, and resume optimization from any iteration:</p><pre><code class="language-julia hljs"># Save current state
+paintersave(&quot;checkpoint.jld2&quot;, PDATA, OIDATA)
+
+# Reload and recompute NFFT plans
+PDATA_loaded, OIDATA_loaded = painterload(&quot;checkpoint.jld2&quot;; replan = true)
+
+# Run additional iterations up to iteration 500 with plotting disabled
+OIDATA_new, PDATA_new = painter(OIDATA_loaded, PDATA_loaded, 500, false)
+
+# Export final 3D cube to FITS
+painterfitsexport(&quot;reconstructed_cube.fits&quot;, PDATA_new, OIDATA_new)</code></pre><h2 id="User-Defined-Plot-Function"><a class="docs-heading-anchor" href="#User-Defined-Plot-Function">User-Defined Plot Function</a><a id="User-Defined-Plot-Function-1"></a><a class="docs-heading-anchor-permalink" href="#User-Defined-Plot-Function" title="Permalink"></a></h2><p>When <code>aff = true</code>, <code>painter</code> calls <code>PlotFct(PDATA, OIDATA)</code> every <code>CountPlot</code> iterations. You can provide any pure-Julia callback using <code>Plots.jl</code>:</p><pre><code class="language-julia hljs">using PAINTER
+import Plots
+
+function custom_plot(PDATA::PAINTER_Data, OIDATA::PAINTER_Input)
+    x = PDATA.x
+    s = PDATA.w .&gt; 0.0
+    gray_img = dropdims(sum(x .* s, dims = 3), dims = 3)
+    p = Plots.heatmap(gray_img; yflip = false, aspect_ratio = :equal, title = &quot;Gray Sum&quot;)
+    display(p)
+end
+
+OIDATA, PDATA = painter(
+    nx = 64,
+    nbitermax = 50,
+    aff = true,
+    CountPlot = 10,
+    PlotFct = custom_plot
+)</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../variables/">« Variables &amp; Structures</a><a class="docs-footer-nextpage" href="../credits/">Credits &amp; References »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 9 December 2026 22:12">Wednesday 9 December 2026</span>. Using Julia version 1.10.14.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
