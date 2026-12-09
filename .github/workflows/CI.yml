@@ -29,10 +29,6 @@ jobs:
         arch:
           - x64
 
-    env:
-      PYTHON: ""
-      MPLBACKEND: "Agg"
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
