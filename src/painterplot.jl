@@ -9,6 +9,16 @@
 # PAINTER Output
 #
 ###################################################################################
+"""
+    p1, p2 = painterplotfct(PDATA::PAINTER_Data, OIDATA::PAINTER_Input)
+
+Default pure-Julia visualization callback using `Plots.jl` (GR backend), invoked
+automatically during ADMM iterations when `aff = true`.
+
+Displays and returns two `Plots.Plot` objects:
+- `p1`: Reconstructed polychromatic image cube laid out on an automatic subplot grid with FOV axes in milliarcseconds (`mas`).
+- `p2`: Primal and dual ADMM residuals (`crit1`, `crit2`) and thresholds (`eps1`, `eps2`) on a semilogarithmic scale.
+"""
 function painterplotfct(PDATA::PAINTER_Data, OIDATA::PAINTER_Input)
     x = PDATA.x
     if sum(PDATA.w) == 0

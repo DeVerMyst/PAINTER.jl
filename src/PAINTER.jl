@@ -12,6 +12,15 @@
 # Updated in 2026
 #
 #------------------------------------------------------------------------------
+"""
+    PAINTER
+
+Polychromatic opticAl INTErferometric Reconstruction software in Julia.
+
+Provides 3D spatio-spectral ADMM image reconstruction from optical interferometry
+OIFITS datasets with multi-core CPU parallelism, optional multi-vendor GPU
+acceleration (`gpu = true`), and pure-Julia visualization via `Plots.jl` (`aff = true`).
+"""
 module PAINTER
     using SharedArrays
     using Distributed
@@ -30,12 +39,7 @@ module PAINTER
     using Wavelets
     import Plots
 
-
-
-
-
-
-    export painter, painterdemo, mask, paintersave, painterload, painterfitsexport, painterplotfct, WT, optiminit
+    export painter, painterdemo, mask, paintersave, painterload, painterfitsexport, painterplotfct, WT
 
     include("paintertype.jl")
 

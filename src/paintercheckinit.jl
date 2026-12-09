@@ -160,6 +160,16 @@ function checkinit(xinit::String,nb::Int,nx::Int,nw::Int,plan::Array)
     return checkinit(xfits, nb, nx, nw, plan)
 end
 ###################################################################################
+"""
+    mask(nx::Int, side::Int; choice = "square")
+
+Create a 2D binary support mask of size `nx × nx` for `mask3D` or `xinit3D`.
+
+# Arguments
+- `nx::Int`: Side length of the square image in pixels.
+- `side::Int`: Half-side length (for `"square"`) or radius (for `"disk"`), must satisfy `side <= nx / 2`.
+- `choice::String = "square"`: Shape of the mask, either `"square"` or `"disk"`.
+"""
 function mask(nx::Int,side::Int;choice="square")
 # create image 2D of mask for mask3D
 # choice = square or disk (disk) default: rect

@@ -1,6 +1,21 @@
+```@meta
+CurrentModule = PAINTER
+```
+
 # Variables & Structures
 
-All parameters of `painter(...)` have default values. Calling:
+## Core Data Structures
+
+The following structure references are extracted automatically from the source code:
+
+```@docs
+PAINTER_Input
+PAINTER_Data
+```
+
+---
+
+All parameters of [`painter`](@ref) have default values. Calling:
 
 ```julia
 OIDATA, PDATA = painter()

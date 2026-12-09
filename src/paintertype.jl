@@ -12,6 +12,16 @@
 ###################################################################################
 # Initialise structure with nothing
 ###################################################################################
+"""
+    PAINTER_Input
+
+Mutable structure holding all user configuration parameters and extracted OIFITS
+interferometric observables (`U`, `V`, `P`, `W`, `T3`, `T3err`, `DP`, `DPerr`,
+`Xi`, `K`, `wvl`, `nb`, `nw`, `nx`, `FOV`, ADMM weights, `mask3D`, `xinit3D`,
+`Wvlt`, `PlotFct`, `gpu`, etc.).
+
+Returned as the first element `OIDATA` of [`painter`](@ref).
+"""
 mutable struct PAINTER_Input
     PlotFct::Function               # user defined plot function
     Folder::String             # Folder of OIFITS/FITS Files
@@ -65,6 +75,23 @@ mutable struct PAINTER_Input
 end
 # Structure containing all data which are modified during admm
 # PDATA::PAINTER_Data
+"""
+    PAINTER_Data
+
+Mutable structure storing all arrays and diagnostic quantities updated during
+ADMM iterations:
+
+- `x`: Reconstructed 3D image cube (`nx × nx × nw`).
+- `w`: Positivity and support-constrained 3D cube (`nx × nx × nw`).
+- `Fx`: Non-uniform Fourier transform of `x` (`nb × nw`).
+- `plan`, `F3D`, `H`, `M`: Precomputed NFFT plans, NUDFT matrices, phase-difference operators, and inverse operators.
+- `z`, `v`, `r`, `yc`, `y_v2`, `y_phi`: Auxiliary ADMM variables.
+- `tau_s`, `tau_w`, `tau_v`, `tau_r`, `tau_xc`, `tau_pwc`, `tau_xic`: ADMM Lagrange multipliers.
+- `crit1`, `crit2`: History of primal and dual residuals.
+- `ind`: Current iteration counter.
+
+Returned as the second element `PDATA` of [`painter`](@ref).
+"""
 mutable struct PAINTER_Data
     eta::Real
     plan::Array

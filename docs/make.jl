@@ -18,11 +18,11 @@ makedocs(
         canonical = "https://DeVerMyst.github.io/PAINTER.jl/stable/",
         edit_link = "master"
     ),
-    checkdocs = :none,
+    checkdocs = :exports,
     pages = [
         "Home" => "index.md",
         "Getting Started" => "installation.md",
-        "Functions" => "functions.md",
+        "API & Functions" => "functions.md",
         "Variables & Structures" => "variables.md",
         "Examples & Demos" => "examples.md",
         "Credits & References" => "credits.md",

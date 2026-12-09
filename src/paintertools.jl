@@ -417,6 +417,39 @@
   ###################################################################################
   # PAINTER MAIN FUNCTION
   ###################################################################################
+"""
+    OIDATA, PDATA = painter(; kwargs...)
+    OIDATA, PDATA = painter(OIDATA::PAINTER_Input, PDATA::PAINTER_Data, nbitermax::Int, aff::Bool; PlotFct = painterplotfct)
+
+Run polychromatic 3D spatio-spectral image reconstruction from OIFITS data using
+the PAINTER ADMM algorithm.
+
+# Keyword Arguments (first method)
+- `Folder::String = ""`: Path to folder containing `.fits` / `.oifits` files (defaults to bundled `src/OIFITS`).
+- `nbitermax::Int = 1000`: Maximum number of ADMM iterations.
+- `nx::Int = 64`: Reconstructed image side length in pixels (`nx × nx`).
+- `FOV::Real = 4e-2`: Field of view in arcseconds.
+- `indfile = []`: Subset of file indices in `Folder` (empty = all files).
+- `indwvl = []`: Subset of wavelength channel indices (empty = all channels).
+- `lambda_spat = 1e-3`, `lambda_spec = 1e-3`, `lambda_L1 = 1e-3`, `epsilon = 1e-6`: Spatial, spectral, L1, and ridge regularization weights.
+- `rho_y = 10.0`, `rho_y_gamma = 10.0`, `rho_y_xi = 10.0`, `rho_spat = 1.0`, `rho_spec = 1.0`, `rho_ps = 1.0`: ADMM penalty parameters.
+- `alpha = 1.0`, `beta = 1.0`: Relative data-fidelity weights for squared visibilities and phase differences.
+- `dptype::String = "all"`, `dpprm::Int = 0`: Differential phase matrix mode (`"all"`, `"ref"`, `"diag"`, `"frame"`, `"sliding"`, `"phase"`) and window/reference parameter.
+- `Wvlt`: Vector of orthogonal wavelet bases from `Wavelets.jl`.
+- `eps1 = 1e-6`, `eps2 = 1e-6`: Primal and dual residual stopping thresholds.
+- `mask3D = []`, `xinit3D = []`: Support mask and initial estimate (array, FITS path, or empty for defaults).
+- `PlotFct = painterplotfct`, `aff::Bool = false`, `CountPlot::Int = 10`: Live pure-Julia `Plots.jl` visualization callback, enable flag, and plot period.
+- `admm::Bool = true`: Set to `false` to initialize `OIDATA` and `PDATA` without running ADMM iterations.
+- `autoinit = "true"`: Automatically normalize flux and rescale ADMM parameters.
+- `gpu = false`: Hardware acceleration (`false` for CPU baseline, `true` or `"auto"` for GPU via loaded backend extension such as `CUDA.jl`).
+
+# Warm Start (second method)
+Resume ADMM iterations from existing `(OIDATA, PDATA)` structures up to iteration `nbitermax`.
+
+# Returns
+- `OIDATA::PAINTER_Input`: Input configuration and extracted OIFITS data.
+- `PDATA::PAINTER_Data`: Reconstructed 3D cube `PDATA.x`, auxiliary variables, and residuals.
+"""
   function painter(;Folder = "", nbitermax = 1000, nx = 64, lambda_spat = 1e-3,
                  lambda_spec = 1e-3, lambda_L1 = 1e-3, epsilon = 1e-6,
                  rho_y = 10., rho_spat = 1., rho_spec = 1., rho_ps = 1., alpha = 1., beta = 1.,
@@ -468,6 +501,17 @@
 
   #########################################
   # DEMO
+"""
+    painterdemo()
+    painterdemo(demo)
+
+Run one of the bundled PAINTER demonstration scripts with pure-Julia `Plots.jl` visualization:
+
+- `painterdemo()` or `painterdemo(0)`: Default AMBER polychromatic demo (with save/load and warm start).
+- `painterdemo("gravity")` or `painterdemo(1)`: GRAVITY polychromatic demo.
+- `painterdemo("bc04")` or `painterdemo(2)`: Monochromatic Beauty Contest 2004 demo.
+- `painterdemo("matiss")` or `painterdemo(3)`: MATISSE polychromatic demo.
+"""
   function painterdemo()
     painterdemo(0)
   end

@@ -3,6 +3,13 @@
 # updated Antony Schutz 2026
 ###################################################################################
 ## PAINTER Save and Load utilities
+"""
+    paintersave(savepath::String, PDATA::PAINTER_Data, OIDATA::PAINTER_Input)
+
+Save `OIDATA` and `PDATA` asynchronously in parallel to two `JLD2` files named
+`OIDATA_<file>` and `PDATA_<file>` in the directory of `savepath`.
+Compatible with [`painterload`](@ref).
+"""
 function paintersave(savepath::String, PDATA::PAINTER_Data, OIDATA::PAINTER_Input)
     dir, file = splitdir(savepath)
     oidata_path = joinpath(dir, "OIDATA_" * file)
@@ -20,6 +27,15 @@ function paintersave(savepath::String, PDATA::PAINTER_Data, OIDATA::PAINTER_Inpu
 end
 
 
+"""
+    PDATA, OIDATA = painterload(loadpath::String; replan::Bool = true)
+
+Load `PDATA` and `OIDATA` asynchronously from `OIDATA_<file>` and `PDATA_<file>`
+`JLD2` files previously written by [`paintersave`](@ref).
+
+Set `replan = true` (default) to recompute NFFT plans so ADMM can be resumed via
+[`painter`](@ref), or `replan = false` for fast read-only loading.
+"""
 function painterload(loadpath::String; replan::Bool=true)
     dir, file = splitdir(loadpath)
     oidata_path = joinpath(dir, "OIDATA_" * file)
@@ -69,6 +85,16 @@ end
 # Added by M. Vannier, 10 Apr. 2015, modified by J. Kluska, may 2015
 # ################################################################
 
+"""
+    painterfitsexport(savepath::String, PDATA::PAINTER_Data, OIDATA::PAINTER_Input; forceWvlExt = false)
+
+Export reconstructed 3D cube and diagnostics to a FITS file containing:
+
+- **Primary HDU**: Reconstructed image cube `Array(PDATA.x)` with WCS header keywords.
+- **`WAVELENGTHS` HDU**: Written when wavelength spacing is non-uniform (> 1% tolerance) or when `forceWvlExt = true`.
+- **`INFO` HDU**: Regularization parameters (`mu_spat`, `mu_spec`, `epsilon`) and residuals (`crit1`, `crit2`).
+- **`VIS` HDU**: Spatial frequencies (`U`, `V`), reconstructed visibilities (`VisRe`, `VisIm`), and wavelengths (`Wave`).
+"""
 function painterfitsexport(savepath::String, PDATA::PAINTER_Data, OIDATA::PAINTER_Input; forceWvlExt = false)
     # savepath : path + name of output file, including ".fits" extension
     # OIDATA : structure which contains all OIFITS information and user defined parameters.
