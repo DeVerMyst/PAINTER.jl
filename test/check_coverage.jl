@@ -108,6 +108,20 @@ function main()
     write_lcov(by_src, lcov_path)
     println("Wrote LCOV report to: $(lcov_path)")
 
+    badge_color = total_pct >= 90.0 ? "brightgreen" :
+                  total_pct >= 80.0 ? "green" :
+                  total_pct >= 60.0 ? "yellow" : "red"
+    badge_path = normpath(joinpath(@__DIR__, "..", "coverage.json"))
+    open(badge_path, "w") do io
+        println(io, "{")
+        println(io, "  \"schemaVersion\": 1,")
+        println(io, "  \"label\": \"coverage\",")
+        println(io, "  \"message\": \"$(round(total_pct; digits=1))%\",")
+        println(io, "  \"color\": \"$(badge_color)\"")
+        println(io, "}")
+    end
+    println("Wrote Shields.io badge JSON to: $(badge_path)")
+
     if haskey(ENV, "GITHUB_STEP_SUMMARY") && !isempty(ENV["GITHUB_STEP_SUMMARY"])
         open(ENV["GITHUB_STEP_SUMMARY"], "a") do io
             println(io, "### PAINTER.jl Test Coverage")

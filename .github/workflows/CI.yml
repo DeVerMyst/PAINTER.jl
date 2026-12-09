@@ -17,6 +17,8 @@ jobs:
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }} - ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -69,3 +71,16 @@ jobs:
           name: coverage-lcov-${{ matrix.os }}-julia-${{ matrix.version }}
           path: lcov.info
           if-no-files-found: warn
+
+      - name: Update coverage badge
+        if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+        run: |
+          cp coverage.json /tmp/coverage.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan badges-tmp
+          git rm -rf . > /dev/null 2>&1 || true
+          cp /tmp/coverage.json coverage.json
+          git add -f coverage.json
+          git commit -m "Update coverage badge"
+          git push --force origin badges-tmp:badges

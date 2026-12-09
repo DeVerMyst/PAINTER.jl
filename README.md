@@ -1,5 +1,7 @@
 # PAINTER.jl
 
+[![CI](https://github.com/DeVerMyst/PAINTER.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/DeVerMyst/PAINTER.jl/actions/workflows/CI.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/DeVerMyst/PAINTER.jl/badges/coverage.json)](https://github.com/DeVerMyst/PAINTER.jl/actions/workflows/CI.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Julia 1.10+](https://img.shields.io/badge/Julia-1.10+-blue.svg)](https://julialang.org)
 

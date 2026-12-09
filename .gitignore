@@ -2,4 +2,5 @@
 *.jl.*.cov
 *.jl.mem
 lcov.info
+coverage.json
 .DS_Store
