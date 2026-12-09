@@ -5,8 +5,21 @@ on:
     branches:
       - master
       - main
-    tags: '*'
+    paths:
+      - 'src/**'
+      - 'ext/**'
+      - 'test/**'
+      - 'Project.toml'
+      - 'Manifest.toml'
+      - '.github/workflows/CI.yml'
   pull_request:
+    paths:
+      - 'src/**'
+      - 'ext/**'
+      - 'test/**'
+      - 'Project.toml'
+      - 'Manifest.toml'
+      - '.github/workflows/CI.yml'
   workflow_dispatch:
 
 concurrency:
