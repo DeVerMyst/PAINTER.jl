@@ -10,11 +10,7 @@ using PAINTER
 using Printf
 using Statistics
 using Downloads
-try
-    using PyPlot
-catch
-    # PyPlot optional
-end
+import Plots
 
 gravity_dir = joinpath(@__DIR__, "gravity")
 oifits_file = joinpath(gravity_dir, "gravity_bc2016.oifits")
@@ -49,63 +45,78 @@ function plotfunction(PDATA::PAINTER.PAINTER_Data,OIDATA::PAINTER.PAINTER_Input)
     SubColumn = 5
 
     X3D = x .* max.(0.0, w) .* max.(x, 0.0)
-    VMIN = minimum(X3D)
-    VMAX = maximum(X3D)
+    tick_labels = string.(round.(Int, indpix[pos] .* 1000))
 
-    if isdefined(Main, :PyPlot)
-        figure("3D Image Reconstruction ")
-        set = Int[]
-        if nw == 250
-          set = collect(1:10:250)
-        elseif nw == 25
-          set = collect(1:25)
-        elseif nw == 50
-          set = collect(1:2:50)
-        else
-          set = collect(1:nw)
-        end
-        n2 = 0
-        for n in set
-            n2+=1
-            subplot(SubColumn, SubRow, n2)
-            imshow( sqrt.( rotr90(X3D[:, :, n]))  , origin = "lower")
-            titlestring = @sprintf("%2.4f µm", wvl[n2] * 1e6)
-            title(titlestring)
-            xticks([])
-            yticks([])
-
-            if( n2 == (length(set) + 1 - SubRow + count_x) )
-                xticks(collect(pos .- 1), round.(Int, indpix[pos] .* 1000) )
-                xlabel("FOV (mas)")
-                count_x += 1
-            end
-            if( n2 == (1 + count_y * SubRow))
-                yticks(collect(pos .- 1), round.(Int, indpix[pos] .* 1000) )
-                ylabel("FOV (mas)")
-                count_y += 1
-            end
-        end
-
-        figure("Projection")
-        clf()
-
-        subplot(222); imshow(sqrt.(dropdims(mean(X3D, dims=1), dims=1)), origin = "lower", aspect="auto");
-        yticks([])
-        xlabel("channels")
-        title("Spectrum 2")
-
-        subplot(221); imshow(sqrt.(rotr90(dropdims(mean(X3D, dims=3), dims=3))), origin = "lower", aspect="auto");
-        yticks(collect(pos .- 1), round.(Int, indpix[pos] .* 1000) )
-        xticks([])
-        ylabel("FOV (mas)")
-        title("Gray")
-
-        subplot(223); imshow(sqrt.(rotr90(dropdims(mean(X3D, dims=2), dims=2))), aspect="auto");
-        xticks(collect(pos .- 1), round.(Int, indpix[pos] .* 1000) )
-        xlabel("FOV (mas)")
-        ylabel("channels")
-        title("spectrum 1")
+    set = Int[]
+    if nw == 250
+        set = collect(1:10:250)
+    elseif nw == 25
+        set = collect(1:25)
+    elseif nw == 50
+        set = collect(1:2:50)
+    else
+        set = collect(1:nw)
     end
+
+    subplots = Any[]
+    n2 = 0
+    for n in set
+        n2 += 1
+        titlestring = @sprintf("%2.4f µm", wvl[n] * 1e6)
+
+        xt = false
+        xl = ""
+        if n2 == (length(set) + 1 - SubRow + count_x)
+            xt = (pos, tick_labels)
+            xl = "FOV (mas)"
+            count_x += 1
+        end
+
+        yt = false
+        yl = ""
+        if n2 == (1 + count_y * SubRow)
+            yt = (pos, tick_labels)
+            yl = "FOV (mas)"
+            count_y += 1
+        end
+
+        push!(subplots, Plots.heatmap(
+            sqrt.(max.(0.0, rotr90(X3D[:, :, n])));
+            yflip = false,
+            aspect_ratio = :equal,
+            colorbar = false,
+            title = titlestring,
+            xticks = xt,
+            yticks = yt,
+            xlabel = xl,
+            ylabel = yl,
+            framestyle = :box,
+            titlefontsize = 7
+        ))
+    end
+    p1 = Plots.plot(subplots...; layout = (SubColumn, SubRow), plot_title = "3D Image Reconstruction")
+    display(p1)
+
+    p_gray = Plots.heatmap(
+        sqrt.(max.(0.0, rotr90(dropdims(mean(X3D, dims = 3), dims = 3))));
+        yflip = false, colorbar = false, yticks = (pos, tick_labels), xticks = false,
+        ylabel = "FOV (mas)", title = "Gray", framestyle = :box
+    )
+    p_spec2 = Plots.heatmap(
+        sqrt.(max.(0.0, dropdims(mean(X3D, dims = 1), dims = 1)));
+        yflip = false, colorbar = false, yticks = false,
+        xlabel = "channels", title = "Spectrum 2", framestyle = :box
+    )
+    p_spec1 = Plots.heatmap(
+        sqrt.(max.(0.0, rotr90(dropdims(mean(X3D, dims = 2), dims = 2))));
+        yflip = true, colorbar = false, xticks = (pos, tick_labels),
+        xlabel = "FOV (mas)", ylabel = "channels", title = "spectrum 1", framestyle = :box
+    )
+    p_empty = Plots.plot(framestyle = :none, grid = false, legend = false)
+    p2 = Plots.plot(p_gray, p_spec2, p_spec1, p_empty; layout = (2, 2), plot_title = "Projection")
+    display(p2)
+
+    return p1, p2
 end
 
 println("")
@@ -131,7 +142,7 @@ dptype = "phase"
 CountPlot = 10
 nbitermax = 400
 
-aff = isdefined(Main, :PyPlot)
+aff = true
 admm = true
 
 PlotFct = plotfunction

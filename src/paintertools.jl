@@ -282,15 +282,6 @@
 
 
   # ----------------------------------
-  # Check if Pyplot is used to graphics
-    if aff
-        if !isdefined(@__MODULE__, :PyPlot) && !isdefined(Main, :PyPlot)
-            println("")
-            println("PyPlot is not installed: Pkg.add(\"PyPlot\"), aff=false ")
-            aff = false
-        end
-    end
-  # ----------------------------------
         println(" ")
         println("------------------------ ")
         println(" Nb phases Cluster: " , Nt3indep)

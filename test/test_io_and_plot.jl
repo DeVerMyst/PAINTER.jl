@@ -71,11 +71,15 @@
             FOV = 0.01, dptype = "all", aff = false, gpu = false
         )
 
-        # Exercise painterplotfct (both w non-zero and w all zeros)
-        PAINTER.painterplotfct(PDATA, OIDATA)
+        # Exercise pure-Julia Plots.jl painterplotfct (both w non-zero and w all zeros)
+        p1, p2 = PAINTER.painterplotfct(PDATA, OIDATA)
+        @test p1 !== nothing
+        @test p2 !== nothing
         pd_zero_w = deepcopy(PDATA)
         pd_zero_w.w = zeros(size(PDATA.w))
-        PAINTER.painterplotfct(pd_zero_w, OIDATA)
+        p1_z, p2_z = PAINTER.painterplotfct(pd_zero_w, OIDATA)
+        @test p1_z !== nothing
+        @test p2_z !== nothing
 
         mktempdir() do tmpdir
             # Save & Load with replan=true

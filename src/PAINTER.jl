@@ -28,6 +28,7 @@ module PAINTER
     using OptimPackNextGen
     using NFFT
     using Wavelets
+    import Plots
 
 
 

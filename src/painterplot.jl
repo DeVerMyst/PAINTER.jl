@@ -9,19 +9,12 @@
 # PAINTER Output
 #
 ###################################################################################
-using Printf
-try
-    using PyPlot
-catch
-    # PyPlot optional
-end
-
-function painterplotfct(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
+function painterplotfct(PDATA::PAINTER_Data, OIDATA::PAINTER_Input)
     x = PDATA.x
-    if sum(PDATA.w)==0
-      w = ones(size(PDATA.w))
+    if sum(PDATA.w) == 0
+        w = ones(size(PDATA.w))
     else
-      w = PDATA.w
+        w = PDATA.w
     end
 
     crit1 = PDATA.crit1
@@ -32,64 +25,90 @@ function painterplotfct(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
     nx = OIDATA.nx
     nw = OIDATA.nw
     FOV = OIDATA.FOV
-    SubColumn,SubRow = createsubplotindex(nw)
+    SubColumn, SubRow = createsubplotindex(nw)
 
     indpix = range(-(FOV / 2), (FOV / 2), length = nx)
     @printf("stop crit, primal: %e (%e) \t dual %e (%e)\n", crit1[end], eps1, crit2[end], eps2)
 
-    if isdefined(Main, :PyPlot)
-###################################################################################
-# Antony Schutz 2015, ANR - POLCA - 2016
-# updated Antony Schutz 2026
-###################################################################################
-###################################################################################
-# Reconstructed Cube
-###################################################################################
-        figure(1)
-        clf()
-        pos     = round.(Int, [1, round(Int, nx / 4), round(Int, nx / 2), round(Int, nx * 3 / 4), nx])
-        count_y = 0
-        count_x = 0
-        for n in 1:nw
-            subplot(SubColumn, SubRow, n)
-            imshow(x[:, :, n] .* max.(0.0, w[:, :, n]), origin ="lower")
-            titlestring = @sprintf("%2.4f µm", wvl[n] * 1e6)
-            title(titlestring)
-            xticks([])
-            yticks([])
-            if( n == (nw + 1 - SubRow + count_x) )
-                xticks(pos .- 1, round.(Int, indpix[pos] .* 100000) ./ 100)
-                xlabel("FOV (mas)")
-                count_x += 1
-            end
-            if(n == (1 + count_y * SubRow))
-                yticks(pos .- 1, round.(Int, indpix[pos] .* 100000) ./ 100)
-                ylabel("FOV (mas)")
-                count_y += 1
-            end
+    ###############################################################################
+    # Reconstructed Cube (Pure Julia Plots.jl)
+    ###############################################################################
+    pos = round.(Int, [1, round(Int, nx / 4), round(Int, nx / 2), round(Int, nx * 3 / 4), nx])
+    tick_labels = string.(round.(Int, indpix[pos] .* 100000) ./ 100)
+    count_y = 0
+    count_x = 0
+    subplots = Any[]
+
+    for n in 1:nw
+        img = x[:, :, n] .* max.(0.0, w[:, :, n])
+        titlestring = @sprintf("%2.4f µm", wvl[n] * 1e6)
+
+        xt = false
+        xl = ""
+        if n == (nw + 1 - SubRow + count_x)
+            xt = (pos, tick_labels)
+            xl = "FOV (mas)"
+            count_x += 1
         end
-###################################################################################
-# primal and dual residuals plot
-###################################################################################
-        figure(2)
-        clf()
-        label1 = "Primal Residual"
-        label2 = "Dual Residual"
-        label3 = "Primal Threshold"
-        label4 = "Dual Threshold"
-        figure(2)
-        plt_1 = plot(crit1, color="blue", label = label1)
-        plt_2 = plot(crit2, color="red" , label = label2)
-        plt_3 = plot(eps1 * ones(length(crit1)), linestyle = "--", color = "blue", label = label3)
-        plt_4 = plot(eps2 * ones(length(crit2)), linestyle = "--", color = "red" , label = label4)
-        ax1 = gca()
-        ax1.set_yscale("log")
-        xlabel("Iteration")
-        ylabel("Residual (semilog)")
-        title( "Primal and Dual residual")
-        legend([plt_1, plt_2, plt_3, plt_4],[label1, label2, label3, label4], loc = "upper right", fancybox = "true")
-        grid("on")
+
+        yt = false
+        yl = ""
+        if n == (1 + count_y * SubRow)
+            yt = (pos, tick_labels)
+            yl = "FOV (mas)"
+            count_y += 1
+        end
+
+        push!(subplots, Plots.heatmap(
+            img;
+            yflip = false,
+            aspect_ratio = :equal,
+            colorbar = false,
+            title = titlestring,
+            xticks = xt,
+            yticks = yt,
+            xlabel = xl,
+            ylabel = yl,
+            framestyle = :box,
+            titlefontsize = 8,
+            guidefontsize = 7,
+            tickfontsize = 6
+        ))
     end
+
+    p1 = Plots.plot(subplots...; layout = (SubColumn, SubRow), plot_title = "Reconstructed Cube")
+    display(p1)
+
+    ###############################################################################
+    # Primal and dual residuals plot (semilog)
+    ###############################################################################
+    label1 = "Primal Residual"
+    label2 = "Dual Residual"
+    label3 = "Primal Threshold"
+    label4 = "Dual Threshold"
+
+    c1 = max.(Float64.(crit1), 1e-30)
+    c2 = max.(Float64.(crit2), 1e-30)
+    e1 = fill(max(Float64(eps1), 1e-30), length(c1))
+    e2 = fill(max(Float64(eps2), 1e-30), length(c2))
+
+    p2 = Plots.plot(
+        c1;
+        color = :blue,
+        label = label1,
+        yscale = :log10,
+        xlabel = "Iteration",
+        ylabel = "Residual (semilog)",
+        title = "Primal and Dual residual",
+        legend = :topright,
+        grid = true
+    )
+    Plots.plot!(p2, c2; color = :red, label = label2)
+    Plots.plot!(p2, e1; linestyle = :dash, color = :blue, label = label3)
+    Plots.plot!(p2, e2; linestyle = :dash, color = :red, label = label4)
+    display(p2)
+
+    return p1, p2
 end
 
 ###################################################################################

@@ -1,3 +1,6 @@
+# Use headless GR backend for Plots.jl during automated tests
+ENV["GKSwstype"] = get(ENV, "GKSwstype", "100")
+
 using PAINTER
 using Test
 using Random

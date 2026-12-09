@@ -5,13 +5,9 @@
 using PAINTER
 using Printf
 using Statistics
-try
-    using PyPlot
-catch
-    # PyPlot optional
-end
+import Plots
 
-function plotfunction(PDATA::PAINTER.PAINTER_Data,OIDATA::PAINTER.PAINTER_Input)
+function plotfunction(PDATA::PAINTER.PAINTER_Data, OIDATA::PAINTER.PAINTER_Input)
     nx = OIDATA.nx
     nw = OIDATA.nw
     wvl = OIDATA.wvl
@@ -20,57 +16,58 @@ function plotfunction(PDATA::PAINTER.PAINTER_Data,OIDATA::PAINTER.PAINTER_Input)
     w = PDATA.w .> 0.0
 
     indpix = range(-(FOV / 2), (FOV / 2), length = nx)
-    pos = round.(Int, [1, round(Int,nx / 4), round(Int,nx / 2), round(Int,nx * 3 / 4), nx])
+    pos = round.(Int, [1, round(Int, nx / 4), round(Int, nx / 2), round(Int, nx * 3 / 4), nx])
+    tick_labels = string.(round.(Int, indpix[pos] .* 100000) ./ 100)
 
     count_y = 0
     count_x = 0
-    SubRow  = 6
+    SubRow = 6
     SubColumn = 5
+    subplots = Any[]
 
-    if isdefined(Main, :PyPlot)
-        if nw == 30
-            for n in 1:nw
-                subplot(SubColumn, SubRow, n)
-                imshow(x[:, :, n] .* max.(0.0, w[:, :, n]), origin = "lower")
-                titlestring = @sprintf("%2.4f µm", wvl[n] * 1e6)
-                title(titlestring)
-                xticks([])
-                yticks([])
-                if( n == (nw + 1 - SubRow + count_x) )
-                    xticks(collect(pos .- 1), round.(Int, indpix[pos] .* 100000) ./ 100)
-                    xlabel("FOV (mas)")
-                    count_x += 1
-                end
-                if(n == (1 + count_y * SubRow))
-                    yticks(collect(pos .- 1), round.(Int, indpix[pos] .* 100000) ./ 100)
-                    ylabel("FOV (mas)")
-                    count_y += 1
-                end
-            end
-        else
-            NW = ceil(Int, nw/30)
-            m = 0
-            for n in 1:NW:nw
-                m+=1
-                subplot(SubColumn, SubRow, m)
-                imshow(x[:, :, n] .* max.(0.0, w[:, :, n]), origin = "lower")
-                titlestring = @sprintf("%2.4f µm", wvl[n] * 1e6)
-                title(titlestring)
-                xticks([])
-                yticks([])
-                if( m == (round(Int,nw/NW)  + 1 - SubRow + count_x) )
-                    xticks(collect(pos .- 1), round.(Int, indpix[pos] .* 100000) ./ 100)
-                    xlabel("FOV (mas)")
-                    count_x += 1
-                end
-                if( m == (1 + count_y * SubRow))
-                    yticks(collect(pos .- 1), round.(Int, indpix[pos] .* 100000) ./ 100)
-                    ylabel("FOV (mas)")
-                    count_y += 1
-                end
-            end
+    indices = nw == 30 ? collect(1:nw) : collect(1:ceil(Int, nw / 30):nw)
+    total_plots = length(indices)
+
+    for (m, n) in enumerate(indices)
+        img = x[:, :, n] .* max.(0.0, w[:, :, n])
+        titlestring = @sprintf("%2.4f µm", wvl[n] * 1e6)
+
+        xt = false
+        xl = ""
+        if m == (total_plots + 1 - SubRow + count_x)
+            xt = (pos, tick_labels)
+            xl = "FOV (mas)"
+            count_x += 1
         end
+
+        yt = false
+        yl = ""
+        if m == (1 + count_y * SubRow)
+            yt = (pos, tick_labels)
+            yl = "FOV (mas)"
+            count_y += 1
+        end
+
+        push!(subplots, Plots.heatmap(
+            img;
+            yflip = false,
+            aspect_ratio = :equal,
+            colorbar = false,
+            title = titlestring,
+            xticks = xt,
+            yticks = yt,
+            xlabel = xl,
+            ylabel = yl,
+            framestyle = :box,
+            titlefontsize = 7,
+            guidefontsize = 6,
+            tickfontsize = 5
+        ))
     end
+
+    p = Plots.plot(subplots...; layout = (SubColumn, SubRow))
+    display(p)
+    return p
 end
 
 PlotFct = plotfunction
@@ -83,7 +80,7 @@ eps1 = 1e-4
 eps2 = 1e-4
 
 admm = true
-aff = isdefined(Main, :PyPlot)     # plot is enabled if PyPlot is loaded
+aff = true     # set to false to disable live plotting
 
 nbitermax = 1
 savepath = joinpath(@__DIR__, "data.jld2")

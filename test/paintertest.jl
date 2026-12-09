@@ -45,19 +45,21 @@ using Test
         )
         @test pd_s.ind == 0
 
-        # Warm-start continuation using the 4-argument painter(OIDATA, PDATA, ...) method
+        # Warm-start continuation using the 4-argument painter(OIDATA, PDATA, ...) method with aff=false
         plot_calls = Ref(0)
         custom_plot = (pd, oi) -> (plot_calls[] += 1)
         oi_s, pd_s = painter(oi_s, pd_s, 2, false; PlotFct = custom_plot)
         @test pd_s.ind == 2
+        @test plot_calls[] == 0
 
-        # Exercise aff=true guard (and callback if PyPlot is available)
+        # Exercise aff=true boolean toggle with custom PlotFct callback
         oi_s2, pd_s2 = painter(
             nbitermax = 1, nx = 16, indfile = [1], indwvl = 1:4,
             FOV = 0.01, dptype = "all", aff = true, PlotFct = custom_plot,
             CountPlot = 1, gpu = false
         )
         @test pd_s2.ind == 1
+        @test plot_calls[] == 1
     end
 
     @testset "GPU Execution (gpu=true)" begin

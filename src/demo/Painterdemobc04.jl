@@ -3,36 +3,34 @@
 # updated Antony Schutz 2026
 ###################################################################################
 using PAINTER
-try
-    using PyPlot
-catch
-    # PyPlot optional
-end
+import Plots
 
-function bc04plotfct(PDATA::PAINTER.PAINTER_Data,OIDATA::PAINTER.PAINTER_Input)
-    nx=OIDATA.nx
-    nw=OIDATA.nw
-    wvl=OIDATA.wvl
-    FOV=OIDATA.FOV
-    x=PDATA.x
-    w=PDATA.w
-    if sum(w)==0
-      w=1.
+function bc04plotfct(PDATA::PAINTER.PAINTER_Data, OIDATA::PAINTER.PAINTER_Input)
+    nx = OIDATA.nx
+    FOV = OIDATA.FOV
+    x = PDATA.x
+    w = PDATA.w
+    if sum(w) == 0
+        w = 1.0
     end
 
-    indpix=range(-(FOV / 2), (FOV / 2), length=nx)
-    pos=round.(Int, [1, round(Int,nx / 4), round(Int,nx / 2), round(Int,nx * 3 / 4), nx])
-    X3D= dropdims(sqrt.( x .* max.(0.0, w) .* max.(x, 0.0) ), dims=3)
+    indpix = range(-(FOV / 2), (FOV / 2), length = nx)
+    pos = round.(Int, [1, round(Int, nx / 4), round(Int, nx / 2), round(Int, nx * 3 / 4), nx])
+    tick_labels = string.(round.(Int, indpix[pos] .* 1000))
+    X3D = dropdims(sqrt.(max.(0.0, x .* max.(0.0, w) .* max.(x, 0.0))), dims = 3)
 
-    if isdefined(Main, :PyPlot)
-        imshow( rotr90(X3D)  , origin = "lower")
-
-        xticks(collect(pos .- 1), round.(Int,indpix[pos] .* 1000) )
-        xlabel("FOV (mas)")
-
-        yticks(collect(pos .- 1), round.(Int,indpix[pos] .* 1000) )
-        ylabel("FOV (mas)")
-    end
+    p = Plots.heatmap(
+        rotr90(X3D);
+        yflip = false,
+        aspect_ratio = :equal,
+        xticks = (pos, tick_labels),
+        yticks = (pos, tick_labels),
+        xlabel = "FOV (mas)",
+        ylabel = "FOV (mas)",
+        framestyle = :box
+    )
+    display(p)
+    return p
 end
 
 
@@ -51,7 +49,7 @@ savepath=joinpath(@__DIR__, "bc04.jld2")
 CountPlot=25
 nbitermax= 2000
 PlotFct=bc04plotfct
-aff=isdefined(Main, :PyPlot)
+aff = true
 FOV = 0.05 * 1e-3 * 242
 
 
