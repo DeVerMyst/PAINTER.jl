@@ -15,7 +15,7 @@ makedocs(
     modules = [PAINTER],
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", nothing) == "true",
-        canonical = "https://DeVerMyst.github.io/PAINTER.jl/stable/",
+        canonical = "https://DeVerMyst.github.io/PAINTER.jl/",
         edit_link = "master"
     ),
     checkdocs = :exports,
@@ -27,10 +27,4 @@ makedocs(
         "Examples & Demos" => "examples.md",
         "Credits & References" => "credits.md",
     ],
-)
-
-deploydocs(
-    repo = "github.com/DeVerMyst/PAINTER.jl.git",
-    devbranch = "master",
-    push_preview = false,
 )

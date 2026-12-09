@@ -20,16 +20,19 @@ on:
       - '.github/workflows/Docs.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  docs:
-    name: Build & Deploy Documentation
+  build:
+    name: Build Documentation
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
 
     env:
       GKSwstype: "100"
@@ -60,15 +63,27 @@ jobs:
             Pkg.precompile()
           '
 
-      - name: Build and deploy docs
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build docs
         run: julia --project=docs docs/make.jl
 
-      - name: Upload built HTML docs
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          name: documentation-html
           path: docs/build
-          if-no-files-found: warn
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
