@@ -3,9 +3,35 @@
   # updated Antony Schutz 2026
   ###################################################################################
   # GPU / CPU Transfer Utilities Fallbacks
+"""
+    to_gpu(A::Array)
+
+CPU fallback for transferring an array to GPU memory (identity on CPU; extended
+by GPU backend package extensions).
+"""
   to_gpu(A::Array) = A
+
+"""
+    to_cpu(A::Array)
+
+CPU fallback for transferring an array back to host CPU memory (identity on CPU).
+"""
   to_cpu(A::Array) = A
+
+"""
+    to_gpu_pdata(PDATA::PAINTER_Data)
+
+CPU fallback for transferring all 3D ADMM matrices in `PDATA` to GPU VRAM
+(no-op on CPU; specialized by GPU extensions such as `PAINTERCUDAExt`).
+"""
   to_gpu_pdata(PDATA::PAINTER_Data) = PDATA
+
+"""
+    to_cpu_pdata(PDATA::PAINTER_Data)
+
+CPU fallback for transferring `PDATA` matrices from GPU VRAM back to host CPU
+memory (no-op on CPU; specialized by GPU extensions such as `PAINTERCUDAExt`).
+"""
   to_cpu_pdata(PDATA::PAINTER_Data) = PDATA
 
 
@@ -35,21 +61,22 @@
   # Object Estimation - Orthognal matrix - wavelet
   # ---------------------------------------------------------------------------------
   # function estimx_par{Tw<:WT.OrthoWaveletClass}(x::SharedArray{Float64,3},Fx::SharedArray{Complex{Float64},2},
+"""
+    estimx_par(rho_y, rho_spat, rho_spec, rho_ps, eta, yc, z, v, w, tau_xc, tau_s, tau_v, tau_w, nb, nw, nx, NWvlt, plan, Wvlt, M) -> (x, Fx)
+
+Estimate the constrained, regularized 3D polychromatic image cube `x` (`nx × nx × nw`)
+and its non-uniform Fourier transform `Fx` (`nb × nw`) from complex visibilities `yc`
+(Step IV of PAINTER ADMM).
+
+Uses orthogonal wavelet synthesis across `Wvlt` and precomputed inverse matrices `M`
+via parallel `@distributed` loops over wavelengths and wavelet bases.
+"""
   function estimx_par(
     rho_y::Float64,rho_spat::Float64,rho_spec::Float64,rho_ps::Float64,eta::Float64,
     yc::Array{Complex{Float64},2},z::Array{Float64,4},v::Array{Float64,3},w::Array{Float64,3},
     tau_xc::Array{Complex{Float64},2},tau_s::Array{Float64,4},tau_v::Array{Float64,3},tau_w::Array{Float64,3},
     nb::Int,nw::Int,nx::Int,NWvlt::Int,plan::Vector,Wvlt::Vector{Tw},M::Vector) where {Tw<:WT.OrthoWaveletClass}
 
-  # Estimate the constrained, regularized 3D images from complexe visibilities
-  # step IV of PAINTER [0,1]
-  #
-  # x: images [(nx*nx)*nw], Fx is nb*nw is Non uniform Fourier transform of 3D images
-  # rho_x and tau_x: admm parameters and Lagrange mutlipliers
-  # yc: estimated complexe visibilities
-  # plan is the non uniform fft plan
-  # Wvlt is the list of used wavelets basis
-  # M is the used inverse matrix pre computed
     maty = (rho_y * yc) - tau_xc
     matz = (rho_spat * z) - tau_s
     matv = (rho_spec * v) - tau_v
@@ -84,20 +111,13 @@
   # Regularization - constraint
   # Section 4.B of PAINTER
   ###################################################################################
-  # Proximal operator for V2 and Cardano's formula
-  # ---------------------------------------------------------------------------------
-  # estimate the complexe visibilities from the squared modulus visibilities
-  # proximal operator
-  # P matrix of observed V2 [Nb*Nwvl]
-  # W matrix of observed V2 error variance [Nb*Nwvl]
-  # rho_y: Admm parameter (scalar>0)
-  # alpha: relative weight compared to phases difference: (scalar>0)
-  # (Global Cost) = alpha * (cost of V2) + Beta * (Cost of Phases diffrence)
-  # y_v2: auxiliary variable (last estimate of complexe visibility)
-  # nb is the number of base
-  # nw is the number of wavelength
-  #
-  # Equation 58-59 of PAINTER
+"""
+    proxv2!(y_v2::Array, P::Array, W::Array, rho_y::Real, alpha::Real, nb::Int, nw::Int)
+
+In-place proximal operator updating complex visibilities `y_v2` (`nb × nw`) from
+observed squared visibilities `P` and variances `W` by solving the depressed cubic
+equations via Cardano's formula ([`paintercubicroots`](@ref)) (Eqs. 58–59 of PAINTER).
+"""
   function proxv2!(y_v2::Array,P::Array,W::Array,rho_y::Real,alpha::Real,nb::Int,nw::Int)
     mod_y = SharedArray(abs.(y_v2))
     ang_y = angle.(y_v2)
@@ -113,27 +133,14 @@
     y_v2 .= mod_y .* exp.(im .* ang_y)
   end
   # ---------------------------------------------------------------------------------
-  # ----- Cardano's formula
+"""
+    paintercubicroots(c::Real, d::Real)
+
+Compute the real-valued root(s) of the depressed cubic equation `x^3 + c*x - d = 0`
+using Cardano's formula (returns a scalar when discriminant ≥ 0, or a 3-element
+vector of real roots when discriminant < 0).
+"""
   function paintercubicroots(c::Real,d::Real)
-  #-----   special  case  in  Painter -----
-  # a = 1.
-  # b = 0.
-  # d = -d
-  #-----  -----  -----  -----  -----  -----
-  # finds real valued roots of cubic
-  # Arguments:
-  #     a, b, c, d - coeffecients of cubic defined as
-  #                  ax^3 + bx^2 + cx + d = 0
-  # Returns:
-  # root   - an array of 1 or 3 real valued roots
-  # Reference:  mathworld.wolfram.com/CubicFormula.html
-  # Code follows Cardano's formula
-  # Copyright (c) 2008 Peter Kovesi
-  # School of Computer Science & Software Engineering
-  # The University of Western Australia
-  # pk at csse uwa edu au
-  # http://www.csse.uwa.edu.au/
-  # realcuberoot - computes real-valued cube root
   function realcuberoot(x::Real)
     sign(x) .* abs(x).^(1 / 3)
   end
@@ -162,21 +169,16 @@
   return root
   end
   # ---------------------------------------------------------------------------------
-  # Proximal operator for phases difference (Section 5.2 PAINTER)
-  # for parallel
+"""
+    proxphase(y_phi::Matrix, Xi::Vector, K::Vector, rho_y::Real, beta::Real, nb::Int, nw::Int, H::SparseMatrixCSC)
+
+Proximal operator updating complex visibilities `y_phi` (`nb × nw`) from phase
+differences `Xi` (closure phases and differential phases) with Von Mises
+concentration weights `K` and sparse phase-difference matrix `H`, minimized via
+`OptimPackNextGen.vmlmb` (Section 5.2 of PAINTER).
+"""
   function proxphase(y_phi::Matrix,Xi::Vector,K::Vector,rho_y::Real,beta::Real
                   ,nb::Int,nw::Int,H::SparseMatrixCSC)
-  # estimate the complexe visibilities from the phases differences
-  # y_phi: vector of auxiliary variable \tilde{y} (last estimate of complexe visibility) is upadted
-  # Xi vector of observed Phases Difference [ {Nwvl*(Nb-1)*(Nb-2)/2 + Nb*(Nwvl-1)} *{1}]
-  # K the variance of phases must be corrected using Von Mises Ditribution (function EstKapVM)
-  # rho_y: Admm parameter (scalar>0)
-  # beta: relative weight compared to phases difference: (scalar>0)
-  # (Global Cost) = alpha * (cost of V2) + Beta * (Cost of Phases diffrence)
-  # nb is the number of base
-  # nw is the number of wavelength
-  # H: Phases difference to Phases matrix (function Ph2PhDiff)
-  # OPTOPT: structure of OptimPack vmlm option, see optimpack
     y_t = vec(y_phi)
     gam_t = abs.(y_t)
     phi_t = angle.(y_t)
@@ -208,18 +210,13 @@
     end
   end
 
+"""
+    costgradphi!(x_phi, g_phi, gam_t, phi_t, y_t, Xi, K, beta, rho_y, H) -> Float64
+
+Evaluate the phase-difference proximal objective value and overwrite `g_phi` with
+its gradient with respect to visibility phases `x_phi`.
+"""
   function costgradphi!(x_phi::Vector,g_phi::Vector,gam_t::Vector,phi_t::Vector,y_t::Vector,Xi::Vector,K::Vector,beta::Real,rho_y::Real,H::SparseMatrixCSC)
-  # cost to minimize for phase difference minimization
-  # x_phi: Phases vector to estimate
-  # g_phi: gradiant of phase estimation cost function
-  # gam_t modulus of y_tilde
-  # phi_t phases of y_tilde
-  # Xi vector of observed Phases Difference [ {Nwvl*(Nb-1)*(Nb-2)/2 + Nb*(Nwvl-1)} *{1}]
-  # K the Von mises variance
-  # rho_y: Admm parameter (scalar>0)
-  # beta: relative weight compared to phases difference: (scalar>0)
-  # (Global Cost) = alpha * (cost of V2) + Beta * (Cost of Phases diffrence)
-  # H: Phases difference to Phases matrix (function Ph2PhDiff)
     Ek = phi_t - x_phi
     gam = max.(0.0, gam_t .* cos.(Ek))
     dphi = H * x_phi - Xi;
@@ -240,6 +237,13 @@
   #     painteradmm(PDATA,OIDATA,OPTOPT,nbitermax,aff)
   # end
   # for information about parameters read PAINTER [1] and admm [2]
+"""
+    painteradmm(PDATA::PAINTER_Data, OIDATA::PAINTER_Input, nbitermax::Int, aff::Bool) -> PAINTER_Data
+
+Execute the main PAINTER ADMM alternating optimization loop on initialized
+`PDATA` and `OIDATA` structures until `PDATA.ind >= nbitermax` or both primal
+(`crit1 < eps1`) and dual (`crit2 < eps2`) residuals satisfy convergence criteria.
+"""
   function painteradmm(PDATA::PAINTER_Data,OIDATA::PAINTER_Input,nbitermax::Int,aff::Bool)
     nx = OIDATA.nx
     nb = OIDATA.nb

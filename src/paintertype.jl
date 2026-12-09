@@ -122,6 +122,11 @@ mutable struct PAINTER_Data
 
 end
 
+"""
+    painterinputinit() -> PAINTER_Input
+
+Allocate and return an empty default-initialized [`PAINTER_Input`](@ref) structure.
+"""
 function painterinputinit()
     return PAINTER_Input( painterplotfct, "", String[], Int[], Int[], Float64[], Float64[], Float64[], Float64[]
                          , Float64[], Dict(), Dict(), Int[], 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0
@@ -129,6 +134,11 @@ function painterinputinit()
                          , 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, [], [], []
                          , Float64[], Float64[], Float64[], Float64[], 0, "", 0, Dict(), Dict(),[],0.0, false)
 end
+"""
+    painterdatainit() -> PAINTER_Data
+
+Allocate and return an empty default-initialized [`PAINTER_Data`](@ref) structure.
+"""
 function painterdatainit()
 
   return PAINTER_Data(0.0, [], [], Dict(), [], [], [], [], [], []

@@ -15,4 +15,5 @@
 - [Functions](functions.md): Core reconstruction, I/O (`JLD2` & `FITS`), plotting, and mask helpers.
 - [Variables & Structures](variables.md): Reference for `PAINTER_Input` (`OIDATA`), `PAINTER_Data` (`PDATA`), and ADMM parameters.
 - [Examples & Demos](examples.md): Built-in demos, warm starts, GPU usage, and custom `PlotFct` callbacks.
+- [Internals & Developer API](internals.md): Internal ADMM, OIFITS, matrix, initialization, and GPU helper functions.
 - [Credits & References](credits.md): Authors, funding, MIT license, and scientific publications.

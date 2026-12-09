@@ -2,6 +2,12 @@
 # Antony Schutz 2015, ANR - POLCA - 2016
 # updated Antony Schutz 2026
 ###################################################################################
+"""
+    checkPack() -> Bool
+
+Compatibility helper verifying package readiness (returns `true`; dependencies
+are managed via `Project.toml`).
+"""
 function checkPack()
     return true
 end
@@ -9,18 +15,14 @@ end
 # ---------------------------------------------------------------------------------
 # Check 3D mask
 # ---------------------------------------------------------------------------------
+"""
+    checkmask(mask3D::Array, nx::Int, nw::Int) -> Array{Float64,3}
+
+Validate and normalize `mask3D` into a 3D support mask of size `nx × nx × nw`
+from an empty array (all ones), 1D vector (`nx^2`), 2D matrix (`nx × nx` or
+`nx^2 × nw`), or 3D cube (`nx × nx × nw`).
+"""
 function checkmask(mask3D::Array,nx::Int,nw::Int)
-# check if the mask dimensions are valid
-# mask3D: Array of dimensions:
-# nx*nx*nw: 3D cube mask given by user
-# nx^2 *nw: 3D Matrix
-# nx*nx: gray image Matrix
-# nx^2: gray image Vector
-# empty array leads to default mask: no support contraint only positivity cube of ones
-#
-# if mask3D is a string it must be the path to a fits file the conversion from fits to data is done in painterinit(...)
-#
-# case: no mask given
     if isempty(mask3D)
         mask3D = ones(Float64, nx, nx, nw)
     end
@@ -70,12 +72,13 @@ end
 # First Estimate
 # ---------------------------------------------------------------------------------
 # compute the first estimate from xinit, a 3D an array
+"""
+    inityc(xinit::Array, nb::Int, nx::Int, nw::Int, plan::Array) -> Matrix{ComplexF64}
+
+Compute initial complex visibilities `yc` (`nb × nw`) by applying per-wavelength
+NFFT plans `plan` to the 3D initial image cube `xinit`.
+"""
 function inityc(xinit::Array,nb::Int,nx::Int,nw::Int,plan::Array)
-# xinit Array given by checkinit(...) several kind of dimensions are allowed or path to a fits file
-# nb: number of bases, spatial frequencies per wavelength
-# nx: side size of images in pixels
-# nw: number of wavelength
-# plan: non uniform fft plan
     yc = zeros(Complex{Float64},nb,nw)
 
     for n in 1:nw
@@ -85,19 +88,15 @@ function inityc(xinit::Array,nb::Int,nx::Int,nw::Int,plan::Array)
 
     return yc
 end
+"""
+    checkinit(xinit::Array, nb::Int, nx::Int, nw::Int, plan::Array) -> (yc, xinit3D)
+    checkinit(xinit::String, nb::Int, nx::Int, nw::Int, plan::Array) -> (yc, xinit3D)
+
+Validate and convert an initial estimate (array, visibility matrix, FITS path, or
+empty default centered Dirac) into initial complex visibilities `yc` (`nb × nw`)
+and a 3D cube `xinit3D` (`nx × nx × nw`).
+"""
 function checkinit(xinit::Array,nb::Int,nx::Int,nw::Int,plan::Array)
-# Check and Compute the first estimate
-# xinit: Array of dimensions:
-# nx*nx*nw: 3D cube initialization given by user
-# nx^2 *nw: 3D Matrix
-# nx*nx: gray image Matrix
-# nx^2: gray image Vector
-# or is complexe visibilities of size nb*nw Matrix or (nb*nx)*1 Vector
-#
-# nb: number of bases, spatial frequencies per wavelength
-# nx: side size of images in pixels
-# nw: number of wavelength
-# plan: non uniform fft plan
     if isempty(xinit)
         xinit = zeros(nx, nx, nw)
         xinit[round(Int,  (nx / 2) + 1), round(Int, (nx / 2) + 1), :] .= 1
@@ -221,6 +220,13 @@ end
 # mask3D	      : Support constraint: can be a path to a fits file, or to data image (2D or 3D in both case)
 # xinit3D       : Initial Estimate: can be a path to a fits file, or to data image (2D or 3D in both case)
 ###################################################################################
+"""
+    painterinit(OIDATA::PAINTER_Input, Folder, nx, ...; gpu = false) -> PAINTER_Input
+
+Validate all user parameters, replace invalid negative values with safe defaults,
+load FITS `mask3D`/`xinit3D` paths if provided, resolve the OIFITS folder path,
+and populate `OIDATA`.
+"""
 function painterinit(OIDATA::PAINTER_Input,Folder,nx,lambda_spat,lambda_spec,lambda_L1,epsilon,rho_y, rho_y_gamma, rho_y_xi,
   rho_spat,rho_spec,rho_ps,alpha,beta,eps1,eps2,FOV,mask3D,xinit3D,Wvlt,dptype,dpprm,indwvl,PlotFct; gpu=false)
 # check if user parameters are valid parameters, correct them if type is not good or replace by default if parameter are not valid
@@ -515,7 +521,13 @@ function painterinit(OIDATA::PAINTER_Input,Folder,nx,lambda_spat,lambda_spec,lam
     return OIDATA
 end
 ###################################################################################
-# Initialise ADMM Array
+"""
+    painterarrayinit(PDATA::PAINTER_Data, OIDATA::PAINTER_Input) -> (PDATA, OIDATA)
+
+Allocate all ADMM arrays in `PDATA` and precompute NFFT plans (`plan`), NUDFT
+matrices (`F3D`), inverse operators (`M`), Von Mises weights (`OIDATA.K`),
+phase-difference matrices (`H`), and initial visibilities (`yc`).
+"""
 function painterarrayinit(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
 
     nwvlt = length(OIDATA.Wvlt)
@@ -554,7 +566,13 @@ function painterarrayinit(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
     return PDATA,OIDATA
 end
 ###################################################################################
-# Initialise Data and xinit from V2 and flux
+"""
+    painterautoparametersinit(PDATA::PAINTER_Data, OIDATA::PAINTER_Input) -> (PDATA, OIDATA)
+
+Normalize squared visibility flux, rescale `lambda_spat`, `lambda_spec`, and the
+initial image power per spectral channel, and set `rho_y_gamma` / `rho_y_xi` from
+initial Hessian curvature via [`compute_hessianVP`](@ref).
+"""
 function painterautoparametersinit(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
     nP = sum(OIDATA.P)
     OIDATA.norm = nP
@@ -594,7 +612,13 @@ function painterautoparametersinit(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
     return PDATA,OIDATA
 end
 ###################################################################################
-# Compute Hessian from initial estimate
+"""
+    compute_hessianVP(PDATA::PAINTER_Data, OIDATA::PAINTER_Input) -> (miniv2, minivp)
+
+Compute minimum eigenvalues of the squared-visibility and phase-difference data
+fidelity Hessians at the initial estimate `PDATA.yc` for automatic ADMM penalty
+tuning in [`painterautoparametersinit`](@ref).
+"""
 function compute_hessianVP(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
     diagofhessV2 = (-4 ./ OIDATA.W) .* ( OIDATA.P .- 3 .* abs2.( PDATA.yc ) )
     miniv2 = minimum(diagofhessV2)
@@ -611,7 +635,12 @@ function compute_hessianVP(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
     return miniv2, minivp
 end
 ###################################################################################
-# Initialise Lagrange Multipliers
+"""
+    painterlagrangemultipliersinit(PDATA::PAINTER_Data, OIDATA::PAINTER_Input) -> (PDATA, OIDATA)
+
+Warm-initialize ADMM auxiliary variables (`z`, `v`, `r`, `w`) and Lagrange
+multipliers (`tau_s`, `tau_v`, `tau_r`, `tau_w`) from `OIDATA.xinit3D`.
+"""
 function painterlagrangemultipliersinit(PDATA::PAINTER_Data,OIDATA::PAINTER_Input)
 
     nx = OIDATA.nx

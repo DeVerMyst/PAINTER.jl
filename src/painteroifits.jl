@@ -15,6 +15,14 @@
 #
 # - - - - - - - - - - - - - - - - - - - restreindre les longueurs d'ondes par des valeurs en metre
 #
+"""
+    readoifits(OIDATA::PAINTER_Input, indfile = [], indwvl = []) -> PAINTER_Input
+
+Read `.fits` and `.oifits` files in `OIDATA.Folder` (optionally restricted to
+file indices `indfile` and wavelength indices `indwvl`), populate spatial
+frequencies, squared visibilities, closure phases, differential phases, and
+build independent closure phase clusters via [`independentT3data`](@ref).
+"""
 function readoifits(OIDATA::PAINTER_Input,indfile=[],indwvl=[])
 
 # Check for DP and T3 must be in data at least
@@ -157,6 +165,12 @@ function readoifits(OIDATA::PAINTER_Input,indfile=[],indwvl=[])
     return OIDATA
 end
 
+"""
+    independentT3data(OIDATA::PAINTER_Input) -> PAINTER_Input
+
+Partition closure phases into independent connected baseline clusters and
+populate `OIDATA.Xi`, `OIDATA.K`, `OIDATA.baseNb`, and `OIDATA.orderedCluster`.
+"""
 function independentT3data(OIDATA::PAINTER_Input)
   Closure_index = OIDATA.Closure_index
   Cluster = independentT3(Closure_index)
@@ -192,12 +206,13 @@ end
 ###################################################################################
 # Spatial Frequencies construction
 # ---------------------------------------------------------------------------------
+"""
+    spatialfrequencies(U_Coord::Vector, V_Coord::Vector, wvl::Vector) -> (U_3D, V_3D)
+
+Compute `(U, V)` spatial frequency matrices (`nb × nw`) by dividing baseline
+coordinates `U_Coord` and `V_Coord` by effective wavelengths `wvl`.
+"""
 function spatialfrequencies(U_Coord::Vector,V_Coord::Vector,wvl::Vector)
-# Create spatiale frequencies from bases coordinates and wavelength
-# (U,V) = SpatialFrequencies(U_Coord::Vector,V_Coord::Vector,wvl::Vector)
-# U_Coord:  U coordinate of V2 (bases not spatial frequencies) vector (U not divided by wavelength)
-# V_Coord:  V coordinate of V2 (bases not spatial frequencies) vector (U not divided by wavelength)
-# wvl    :  vector of effective used wavelength
     U_3D = repeat(U_Coord, 1, length(wvl)) ./ repeat(wvl', length(U_Coord), 1)
     V_3D = repeat(V_Coord, 1, length(wvl)) ./ repeat(wvl', length(V_Coord), 1)
     return U_3D,V_3D
@@ -205,16 +220,13 @@ end
 # ---------------------------------------------------------------------------------
 # PHASE CLOSURE INDEX (sample's index) creation
 # ---------------------------------------------------------------------------------
+"""
+    findclosureindex(V2_U_Coord, T3_U1_Coord, T3_U2_Coord, Closure_index, LT3, LFil) -> (Closure_index, LT3, LFil)
+
+Match closure-phase baseline coordinates `(U1, U2, U1 + U2)` against `OI_VIS2`
+baseline coordinates `V2_U_Coord` to append triangle indices to `Closure_index`.
+"""
 function findclosureindex(V2_U_Coord::Vector,T3_U1_Coord::Vector,T3_U2_Coord::Vector,Closure_index::Matrix,LT3::Integer,LFil::Integer)
-# update Closure_index array for each files
-# deduce the index in sample related to phases vector, from U1 and U2 coord of phi T3 to U coord of V2
-# Closure_index = CreateClosureIndex(V2_U_Coord::Vector,T3_U1_Coord::Vector,T3_U2_Coord::Vector)
-# V2_U_Coord:  U coordinate of V2 (bases not spatial frequencies) vector (U not divided by wavelength)
-# T3_U1_Coord: U coordinate of T3 first base (not spatial frequencies) vector (U1 not divided by wavelength)
-# T3_U2_Coord: U coordinate of T3 second base (not spatial frequencies) vector (U2 not divided by wavelength)
-# U3 is given by default
-# LT3 and LFil are used to increment correctly information from several files
-# Closure_index: index in tabs of associated visibilities
     utmp = round.(1000 .* V2_U_Coord )
     U1 = round.(1000 .* T3_U1_Coord)
     U2 = round.(1000 .* T3_U2_Coord)
@@ -232,16 +244,22 @@ end
 # ---------------------------------------------------------------------------------
 # PAINTER used Differential Visibilities, creation from Differential Visibilities
 # ---------------------------------------------------------------------------------
+"""
+    diffphi(DiffPhi::Array, HDP::SparseMatrixCSC)
+
+Apply the sparse differential-phase operator `HDP` to vectorized differential
+phases `DiffPhi` (Eq. 21 of PAINTER).
+"""
 function diffphi(DiffPhi::Array, HDP::SparseMatrixCSC)
-# DiffPhi: Differential visibilities as given in OIFITS Data
-# DiffPhi is matrix (Nbase*Nwvl)
-# All channels reference are assumed to be equal
-# defined as in equation 21 of PAINTER (1)
     DiffPhiAB = HDP * vec(DiffPhi)
 end
 # ---------------------------
-# All channels are assumed to be independent
-# variance of sum of random variables = sum of random variables variance
+"""
+    diffphierr(DiffPhierr::Array, HDP::SparseMatrixCSC)
+
+Propagate differential-phase variances `DiffPhierr` through `abs.(HDP)` assuming
+independent wavelength channels.
+"""
 function diffphierr(DiffPhierr::Array, HDP::SparseMatrixCSC)
     DiffPhiABerr = abs.(HDP) * vec(DiffPhierr)
 end
@@ -249,6 +267,12 @@ end
 # ---------------------------------------------------------------------------------
 # INDEPENDENT Phases Closures from index -- to put in PAINTEROIFITS.JL
 # ---------------------------------------------------------------------------------
+"""
+    independentT3(Closure_index::Matrix) -> Dict
+
+Group closure-phase triangles into connected components (independent clusters)
+so phase proximal subproblems can be solved independently in parallel.
+"""
 function independentT3(Closure_index::Matrix)
     Cluster = Dict()
     Index = collect(1:size(Closure_index,1))
@@ -272,6 +296,12 @@ function independentT3(Closure_index::Matrix)
       end
     return Cluster
 end
+"""
+    searchfromclusterinlist(Cluster::Matrix, init::Vector, Index::Vector, Closure_index::Matrix) -> (Cluster, Index)
+
+Breadth-first search helper appending all closure triangles sharing any baseline
+with `init` into `Cluster` and marking them visited in `Index`.
+"""
 function searchfromclusterinlist(Cluster::Matrix,init::Vector,Index::Vector,Closure_index::Matrix)
     for n in Index
       if n>0
@@ -288,6 +318,12 @@ end
 # ---------------------------------------------------------------------------------
 # Number of bases in each cluster - tools to create smaller T3 and DP Matrices
 # ---------------------------------------------------------------------------------
+"""
+    basesincluster(Cluster::Dict) -> Dict
+
+Extract the sorted list of unique baseline indices belonging to each independent
+closure cluster.
+"""
 function basesincluster(Cluster::Dict)
     Nc = length(Cluster)
     basenb = Dict()
@@ -301,6 +337,12 @@ end
 # ---------------------------------------------------------------------------------
 # Sort bases in Cluster from 1 to Nb base in Cluster
 # ---------------------------------------------------------------------------------
+"""
+    makeclusterordered(Cluster::Dict, baseNb::Dict) -> Dict
+
+Remap global baseline indices inside each cluster to contiguous local indices
+`1:length(baseNb[n])`.
+"""
 function makeclusterordered(Cluster::Dict,baseNb::Dict)
   Nc = length(Cluster)
   theorderedcluster = Dict()
@@ -323,6 +365,12 @@ end
 # ---------------------------------------------------------------------------------
 # T3 rows related to H
 # ---------------------------------------------------------------------------------
+"""
+    t3row(Closure_index::Matrix, Cluster::Dict) -> Dict
+
+Map each cluster's triangles back to their row indices in the global
+`Closure_index` matrix.
+"""
 function t3row(Closure_index::Matrix,Cluster::Dict)
   Nc = length(Cluster)
   rowt3 = Dict()

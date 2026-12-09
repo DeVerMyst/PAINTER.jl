@@ -126,6 +126,12 @@ end
 # ---------------------------------------------------------------------------------
 # Automatic Subplot index creation
 # (SubColumn,SubRow)= SubIndexPlot(nw::Integer)
+"""
+    createsubplotindex(nw::Integer) -> (SubColumn::Int, SubRow::Int)
+
+Compute an automatic `(rows, columns)` subplot grid layout for displaying `nw`
+spectral channels in [`painterplotfct`](@ref).
+"""
 function createsubplotindex(nw::Integer)
     if(nw == 1)
         SubColumn = 1

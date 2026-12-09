@@ -4,20 +4,24 @@
 ###################################################################################
 # Pre calculus, MATRIX Inversion - Method involving orthogonal matrices
 # ---------------------------------------------------------------------------------
+"""
+    invmat_par(F3D::Array, rho_y::Real, eta::Real, nw::Int) -> Vector
+
+Precompute per-wavelength inverse matrices `inv((rho_y / eta) * F * F' + I)` of
+size `nb × nb` in parallel via `pmap` (Step IV of PAINTER ADMM).
+"""
 function invmat_par(F3D::Array,rho_y::Real,eta::Real,nw::Int)
-# step IV of [0]
-# inverse of inner matrix of C^\lambda_n
-# [F F^H + eta/rho I]^-1
-# Compute the inverse matrix of size nb*nb for image reconstruction, pre calculus step
-# F3D: non uniform 3D Fourier Transform Matrix
-# rho_x: admm parameters
-# eta: (nwvlt*OIDATA.rho_spat+OIDATA.rho_spec+OIDATA.rho_ps+OIDATA.epsilon)
     mat2inv = [(F3D[n], (rho_y / eta)) for n in 1:nw ]
     M = pmap(toinv, mat2inv)
     return M
 end
 # ---------------------------------------------------------------------------------
-# for parallel calculus of inverse
+"""
+    toinv(mat2inv)
+
+Worker helper computing `inv(mat2inv[2] * mat2inv[1] * mat2inv[1]' + I)` for a
+single spectral channel in [`invmat_par`](@ref).
+"""
 function toinv(mat2inv)
    n = size(mat2inv[1], 1)
    return inv((mat2inv[2] * mat2inv[1] * mat2inv[1]') + sparse(I, n, n))
@@ -25,6 +29,13 @@ end
 # ---------------------------------------------------------------------------------
 # Von Mises Weight estimation
 # ---------------------------------------------------------------------------------
+"""
+    ItKappa(K::Array{Float64,1}; pre = 1e-9) -> Vector{Float64}
+
+Estimate Von Mises concentration parameters `kappa` from phase variances `K` by
+solving `1 - I_1(kappa) / I_0(kappa) ≈ K / pi` via iterative grid refinement
+([`IterInKappa`](@ref)).
+"""
 function ItKappa(K::Array{Float64,1};pre=1e-9)
    costK(Km,kn) = abs2( Km - (1 - besseli.(1,kn)./besseli.(0,kn) ) )
     NK = length(K)
@@ -41,6 +52,12 @@ function ItKappa(K::Array{Float64,1};pre=1e-9)
     end
     return est
 end
+"""
+    IterInKappa(cost::Function, K::Float64, a::Float64, b::Float64; N = 1000) -> (Kappa, idx)
+
+Evaluate `cost(K, kappa)` on an `N`-point grid over `[a, b]` and return the grid
+and index of its minimum.
+"""
 function IterInKappa(cost::Function, K::Float64,a::Float64,b::Float64;N=1000)
 
     Kappa = collect(range(a, b, length=N))
@@ -56,18 +73,15 @@ end
 # Phases To Phases difference Matrix
 # ---------------------------------------------------------------------------------
 # Method 1
-function phasetophasediff(Closure_index::Matrix,nw::Integer,nb::Integer,T3::Integer,DP::Integer,dptype::String,dpprm::Integer)
-# create the matrix which link the phases to the phases difference
-# Eq. 20 of [1] , 8 of [0]
-# Closure phase and differential phase to phase matrix
-# closure_index: index of phase closure (index related to phase vector index)
-# nb is the number of base
-# nw is the number of wavelength
-# T3 and DP TBD for later, inform if TP and DP are present in data
-# defined as in equation 14 of PAINTER
-# dptype is the kind of differential phases: all, ref, diag, frame, sliding
-# dpprm  is the parameters associated to ref (lambda ref) or frame and sliding (horizon)
+"""
+    phasetophasediff(Closure_index::Matrix, nw::Integer, nb::Integer, T3::Integer, DP::Integer, dptype::String, dpprm::Integer) -> SparseMatrixCSC
 
+Build the sparse linear operator `H` mapping visibility phases to phase
+differences (closure phases when `T3 == 1` and/or differential phases when
+`DP == 1`) according to `dptype` (`"all"`, `"ref"`, `"diag"`, `"frame"`,
+`"sliding"`, or `"phase"`) and parameter `dpprm`.
+"""
+function phasetophasediff(Closure_index::Matrix,nw::Integer,nb::Integer,T3::Integer,DP::Integer,dptype::String,dpprm::Integer)
     nbnw = (nb * nw)
     if(T3 == 1)
       NT3 = size(Closure_index, 1)
@@ -121,7 +135,11 @@ function phasetophasediff(Closure_index::Matrix,nw::Integer,nb::Integer,T3::Inte
       return H
     end
 end
-# All differential phase, Painter V1
+"""
+    alldp(nb::Int64, nw::Int64) -> SparseMatrixCSC
+
+Build the differential-phase matrix referencing all channels against wavelength 1.
+"""
 function alldp(nb::Int64,nw::Int64)
     nbnw = (nb * nw)
     rowb = repeat(collect(1:(nb * (nw - 1))), inner = [2])
@@ -130,13 +148,22 @@ function alldp(nb::Int64,nw::Int64)
     HDP = sparse(rowb, colb, Valueb, nb * (nw-1), nbnw)
     return HDP
 end
-# case visphi is phases of complexe visibilities
+"""
+    nodp(nb::Int64, nw::Int64) -> SparseMatrixCSC
+
+Return the identity sparse matrix of size `(nb * nw) × (nb * nw)` for direct
+complex visibility phase fitting (`dptype = "phase"`).
+"""
 function nodp(nb::Int64,nw::Int64)
     nbnw = (nb * nw)
     HDP = sparse(I, nbnw, nbnw)
     return HDP
 end
-# All differential phase, with reference channel defined by lambdaref
+"""
+    alldpref(nb::Int64, nw::Int64, lambdaref::Int64) -> SparseMatrixCSC
+
+Build the differential-phase matrix referencing all channels against channel `lambdaref`.
+"""
 function alldpref(nb::Int64,nw::Int64,lambdaref::Int64)
     tmp = (lambdaref-1)*nb .+ collect(1:nb)'
     nbnw = (nb * nw)
@@ -147,7 +174,11 @@ function alldpref(nb::Int64,nw::Int64,lambdaref::Int64)
     HDP = sparse(rowb, colb, Valueb, nb * (nw-1), nbnw)
    return HDP
 end
-# All differential phase, Painter V1
+"""
+    diagdp(nb::Int64, nw::Int64) -> SparseMatrixCSC
+
+Build the differential-phase matrix of consecutive channel differences (`n` vs `n + 1`).
+"""
 function diagdp(nb::Int64,nw::Int64)
     nbnw = (nb * nw)
     tmp = collect(1:(nb * (nw - 1)))
@@ -158,7 +189,11 @@ function diagdp(nb::Int64,nw::Int64)
     return HDP
 end
 
-# Non overlapping windows for DP, Painter SPIE 2016
+"""
+    framedp(nb::Int64, nw::Int64, horiz::Int64) -> SparseMatrixCSC
+
+Build the differential-phase matrix over non-overlapping spectral windows of size `horiz`.
+"""
 function framedp(nb::Int64,nw::Int64,horiz::Int64)
     horiz = horiz-1;
     nbloc   = floor(nw/(horiz+1));
@@ -187,7 +222,11 @@ function framedp(nb::Int64,nw::Int64,horiz::Int64)
     return H
 end
 
-# sliding windows, overlap 1, for DP, Painter SPIE 2016
+"""
+    slidingdp(nb::Int64, nw::Int64, horiz::Int64) -> SparseMatrixCSC
+
+Build the differential-phase matrix over sliding spectral windows of size `horiz` with overlap 1.
+"""
 function slidingdp(nb::Int64,nw::Int64,horiz::Int64)
     horiz = horiz-1;
     nbnw = (nb * nw)
@@ -219,16 +258,23 @@ end
 ###################################################################################
 # Tools for NUFFT
 # ---------------------------------------------------------------------------------
+"""
+    planarray_par(tab_u::Array, tab_v::Array, nx::Int, nw::Int) -> Vector
+
+Create an array of `nw` 2D `NFFTPlan` objects (one per wavelength) in parallel
+from scaled spatial frequency tables `tab_u` and `tab_v`.
+"""
 function planarray_par(tab_u::Array,tab_v::Array,nx::Int,nw::Int)
-# create Array for plan for non uniform fft
-# tab_u and tab_v are spatial frequencies
-# nx is images side size
-# nw is the number of wavelength
     Mtmp = [( Matrix(hcat(tab_u[:,n] / nx, tab_v[:,n] / nx)'), nx) for n in 1:nw]
     return pmap(toplan, Mtmp)
 end
 # ---------------------------------------------------------------------------------
-# for parallel calculus
+"""
+    toplan(Mtmp) -> NFFTPlan
+
+Worker helper creating a 2D `NFFTPlan` with frequency nodes safely clamped to
+`[-0.499999, 0.499999]` for NFFT v0.14+ compatibility.
+"""
 function toplan(Mtmp)
     k = clamp.(Matrix(Mtmp[1]), -0.499999, 0.499999)
     NFFTPlan(k, (Mtmp[2], Mtmp[2]))
@@ -239,13 +285,13 @@ end
 # ---------------------------------------------------------------------------------
 # Non Uniform Discrete Fourier Matrices for Polychromatic data
 # ---------------------------------------------------------------------------------
+"""
+    nudft3d_par(tab_u::Array, tab_v::Array, nb::Int, nx::Int, nw::Int) -> Vector
+
+Build a list of `nw` non-uniform discrete Fourier transform matrices (each of
+size `nb × nx^2`) in parallel across wavelengths (Eq. 3 of PAINTER).
+"""
 function nudft3d_par(tab_u::Array,tab_v::Array,nb::Int,nx::Int,nw::Int)
-# create a list of non uniform dft Matrix per channel
-# 3D nudft [number of bases (spatiale frequencies) per wavelength * number of pixels * number of wavelength]
-# tab_u and tab_v must be of the form : [number of bases * number of wavelength]
-# nx is images side size
-# nw is the number of wavelength
-# defined as in equation 3 of PAINTER [1]
     if(nx < 1)
         error("nudft3d:Image size must be positive")
     end
@@ -269,15 +315,13 @@ function nudft3d_par(tab_u::Array,tab_v::Array,nb::Int,nx::Int,nw::Int)
     end
 end
 # ---------------------------------------------------------------------------------
+"""
+    non_uniform_dft_par(UVMAT) -> Matrix{ComplexF64}
+
+Worker helper constructing the `nb × nx^2` non-uniform DFT matrix for one
+wavelength from `UVMAT = (u, v, nx, nb)`.
+"""
 function non_uniform_dft_par(UVMAT)
-# Non Uniform DFT Matrix:
-# UVMAT [u,v,nx]
-# for a nx*nx pixels image
-# u, v vector of normalized spatial frequencies (between -0.5 and 0.5)
-# UVMAT[1] : U
-# UVMAT[2] : V
-# UVMAT[3] : nx
-# UVMAT[4] : nb
     k1  	= repeat(collect((-UVMAT[3] / 2):(-1 + (UVMAT[3] / 2))), 1, UVMAT[3])
     k1m 	= repeat((vec(k1 )' / UVMAT[3]), UVMAT[4], 1)
     k2m 	= repeat((vec(k1')' / UVMAT[3]), UVMAT[4], 1)
